@@ -15,7 +15,7 @@ Work in the authorized `elin-db` repository, not the planning folder. If the ext
 - Vanilla **Stable only**. Show the pinned build in the header; add a real header version switch later when a second supported snapshot exists. Don’t import Nightly or build a nonfunctional dropdown now.
 - Treat town destruction and duplication techniques as **spoilers**, hidden by default even in search snippets, ingredient tooltips and guide previews. Reveal on deliberate request.
 - **Real in-game icons belong in the local MVP.** Map a small set by game ID; keep local-only assets out of version control and public build output until redistribution permission is documented. An unknown icon gets a labeled fallback; an all-placeholder UI does not pass the local MVP check.
-- **Release order:** localhost until the owner is happy → GitHub Pages feedback demo on explicit request → custom domain last, if wanted. Commit and push each verified project change without another approval round; GitHub Actions updates the existing feedback preview. Wider announcements, DNS changes and purchases are separate.
+- **Release order:** localhost until the owner is happy → GitHub Pages feedback demo on explicit request → custom domain last, if wanted. Rebuild the local site and verify changes in the running localhost preview first; source edits do not update the staged site by themselves. Then commit and push each verified change without another approval round to preserve version history. GitHub Actions can update the feedback preview automatically; use localhost for routine QA and review. Wider announcements, DNS changes and purchases are separate.
 
 **Progress — update in place as you work**
 
