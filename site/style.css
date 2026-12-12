@@ -38,14 +38,17 @@
 .gene-crop-preview { display:block; max-width:100%; height:auto; margin:0 0 .65rem; cursor:crosshair; touch-action:none; }
 .gene-correction textarea { margin-block:.3rem .6rem; }
 .gene-page input[type=file]::file-selector-button { font:inherit; border:1px solid var(--line); background:var(--bg); color:var(--accent); padding:.35rem .65rem; margin-inline-end:.65rem; border-radius:4px; cursor:pointer; }
-.gene-controls { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) max-content; gap:.65rem; align-items:end; }
+.gene-controls { display:grid; grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)); gap:.65rem; align-items:end; }
 .gene-field { display:grid; grid-template-rows:auto 44px; gap:.3rem; min-width:0; }
 .gene-controls .gene-field :is(input,select) { min-width:0; height:44px; margin:0; padding-block:0; }
-.gene-controls > button { height:44px; }
+.gene-backup { margin-block:.65rem; align-items:center; }
+.gene-library-status { min-height:1.55em; margin:.2rem 0; }
+.gene-recipient { display:flex; flex-wrap:wrap; gap:var(--control-gap); align-items:end; margin-top:.65rem; }
+.gene-recipient label { display:grid; gap:.3rem; flex:1 1 11rem; min-width:0; }
 .gene-page .craft-facts { grid-template-columns:minmax(0,1fr) minmax(0,1fr); overflow-wrap:anywhere; }
 @media (max-width:620px) {
-  .gene-controls { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); }
-  .gene-controls > button { grid-column:1 / -1; justify-self:start; }
+  .gene-controls { grid-template-columns:minmax(0,1.45fr) repeat(2,minmax(0,1fr)); gap:.4rem; }
+  .gene-controls label { font-size:.8rem; }
 }
 :root { color-scheme: dark; --bg:#101522; --panel:#1b2435; --ink:#e4e6ed; --muted:#aeb8ca; --line:#46546a; --accent:#bfd3ee; --control-gap:.5rem; }
 *, *::before, *::after { box-sizing:border-box; }

@@ -48,6 +48,10 @@ const attributes={
   76:'Raises maximum MP and improves damage for spells that scale with Magic.',
 };
 const reviewedEffects = {
+  8500:'Holy Veil protects against eligible status effects while active.',
+  8504:'Hero raises Strength and Dexterity and blocks fear and confusion while active.',
+  8510:'Temporarily raises the target’s Speed.',
+  8710:'Temporarily lowers the target’s Speed if the hex lands.',
   1217:'Prevents daze and bleeding.',
   1241:'Intercepts eligible hits aimed at nearby allies. At rank 1, the bearer must be within one tile and takes 110% of the redirected damage before its own mitigation (without Knightly protection).',
   1421:'At rank 1, incoming damage that would take HP below zero draws from MP instead while MP remains.',
@@ -57,6 +61,10 @@ const reviewedEffects = {
   1416:'When the follower casts Bane, it also applies Excommunication to the target, suppressing active faith bonuses.',
 };
 const rubric = {
+  8500:['B','Status protection is useful when enemies inflict conditions it can prevent.'],
+  8504:['B','Useful for physical attackers and against enemies that inflict fear or confusion.'],
+  8510:['A','A broadly useful buff for allies that benefit from taking actions more often.'],
+  8710:['B','Can reduce an enemy’s action rate; affected by the hex application check.'],
   1241:['A','Protects nearby allies by redirecting eligible hits to the bearer, who needs to survive them.'],
   1421:['A','Mana can absorb damage after HP runs out. Valuable on followers with a strong mana pool.'],
   8430:['A','Lets a follower revive an eligible fallen ally.'],
@@ -85,11 +93,46 @@ export function gradeGene(gene) {
   return {effects,tier:scale[Math.min(4,Math.max(0,best+(strong>1?1:0)-penalty))],reason:penalty?'The strongest effect sets the baseline, but high implant cost lowers the overall grade.':strong>1?'Multiple useful effects raise the overall grade.':'The strongest effect sets the overall grade.'};
 }
 
-export function findGenes(records, query, filter='all') {
+export const geneBackupLimit=2_000_000;
+export const recipientLimit=160;
+const backupFormat='elin-gene-library';
+
+export function exportGeneLibrary(records) {
+  const genes=records.map(({id,raw,implanted,recipient=''})=>({id,raw,implanted,recipient}));
+  const text=JSON.stringify({format:backupFormat,version:1,genes});
+  if(text.length>geneBackupLimit) throw new RangeError('This library is too large for a single backup.');
+  return text;
+}
+
+export function importGeneLibrary(text, current, entries) {
+  if(text.length>geneBackupLimit) throw new RangeError('The backup exceeds the size limit.');
+  let parsed;
+  try {parsed=JSON.parse(text);} catch {throw new Error('The backup is not valid JSON.');}
+  if(parsed?.format!==backupFormat || parsed.version!==1 || !Array.isArray(parsed.genes))
+    throw new Error('Unsupported gene library backup.');
+  const seen=new Set(), existing=new Set(current.map(g=>g.id));
+  const added=[];
+  for(const [index,entry] of parsed.genes.entries()) {
+    const invalid=()=>new Error(`Invalid gene at row ${index+1} in the backup.`);
+    const recipient=entry?.recipient === undefined ? '' : entry.recipient;
+    if(!entry || typeof entry.id!=='string' || !/^[a-z0-9_-]{1,80}$/i.test(entry.id) || seen.has(entry.id) ||
+      typeof entry.raw!=='string' || typeof entry.implanted!=='boolean' ||
+      typeof recipient!=='string' || recipient.length>recipientLimit) throw invalid();
+    seen.add(entry.id);
+    const gene=parseGene(entry.raw);
+    if(!gene.title || gene.cost==null || gene.slots==null || !gene.effects.length) throw invalid();
+    if(!existing.has(entry.id)) added.push({...resolveGene(gene,entries),id:entry.id,raw:entry.raw,
+      implanted:entry.implanted,recipient});
+  }
+  return [...current,...added];
+}
+
+export function findGenes(records, query, filter='all', tier='all') {
   const terms=key(query).split(' ').filter(Boolean);
   return records.filter(g=>{
-    const text=key([g.title,...g.effects.flatMap(e=>[e.name,e.match?.name,...(e.match?.aliases??[])])].filter(Boolean).join(' '));
-    return (filter==='all'||Boolean(g.implanted)===(filter==='implanted'))&&terms.every(t=>text.includes(t));
+    const text=key([g.title,g.recipient,...g.effects.flatMap(e=>[e.name,e.match?.name,...(e.match?.aliases??[])])].filter(Boolean).join(' '));
+    return (filter==='all'||Boolean(g.implanted)===(filter==='implanted'))&&terms.every(t=>text.includes(t))
+      &&(tier==='all'||(gradeGene(g).tier??'pending')===tier);
   });
 }
 
@@ -99,7 +142,8 @@ export function resolveGene(gene, entries) {
     const ratedNumber=/^\[\*{1,5}\+?\]\s+\([+−-]?\d+\)$/u.test(effect.tail);
     // Normal gene stat generation uses attributes and skills; do not treat same-name damage elements as stats.
     const narrow=ratedNumber?sameName.filter(row=>['attribute','skill'].includes(row.group)):
-      effect.tail==='(1)'?sameName.filter(row=>row.group==='slot'):[];
+      effect.tail==='(1)'?sameName.filter(row=>row.group==='slot'):
+      !effect.tail?sameName.filter(row=>['spell','ability'].includes(row.group)):[];
     const candidates=narrow.length?narrow:sameName;
     if(candidates.length!==1) return {...effect,match:null,value:null,uncertain:true};
     const match=candidates[0];

@@ -26,6 +26,18 @@ test('gene tooltip intake preserves observed text and separates implant costs fr
   assert.match(data.geneEffects.find(x=>x.id===1217).notes.join(' '), /Immune to daze/);
 });
 
+test('gene grading covers verified support spells without guessing numeric Speed lines', async () => {
+  const {parseGene,resolveGene,gradeGene}=await import('../site/genes.mjs');
+  const effect=(name,tail='')=>gradeGene(resolveGene(parseGene(`《Memory of ${name}》${tail}`),data.geneEffects)).effects[0];
+  for(const [name,id,tier] of [['Hero',8504,'B'],['Holy Veil',8500,'B'],['Speed',8510,'A'],['Slow',8710,'B']]) {
+    const e=effect(name);
+    assert.deepEqual([e.match?.id,e.uncertain,e.tier],[id,false,tier]);
+    assert.ok(e.explanation);
+  }
+  assert.equal(effect('Speed',' [*] (2)').match.id,79);
+  assert.equal(effect('Speed',' (2)').uncertain,true);
+});
+
 test('screenshot OCR transcription recovers both memory lines without guessing values', async () => {
   const {parseGene,normalizeGeneOCR,resolveGene,gradeGene}=await import('../site/genes.mjs');
   const raw='$a superior gene of mouse |\nTotal 1 Wt 0.525\nHardness 25\nI bears the genetic traits of the organism.\n© tis made of gold.\nIt is categorized as DNA.\nIt uses 33 feat points.\nIt occupies 2 gene slots.\nMemory of Endurance) [*] (7)\n{Memory of Arcane Core} (1) |\n@ [Rare] Lu. Price, Copy Fee |';

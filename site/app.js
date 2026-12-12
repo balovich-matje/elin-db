@@ -14,7 +14,7 @@ import {MAX_INPUT, weaponMode, weaponPreview} from "./weapons.mjs";
 
 import {dualWield, evade, literacy, resources, castingChance, mitigation, recovery, charismaProfile, combatProtection, avoidanceChecks, criticalCheck, servicePrice, investmentPrice, swimming, riding, symbiosis, travelStep, detection, appraisal, spellStock, lockpickCheck, disarmCheck, pickpocketCheck, musicCheck, anatomyCheck, fishingCheck, seedUpgrade, milkTraining, brushingCheck, shieldCheck, strategyDamage, spellSplash, arrowSpell, healingSpell, speedAction, combatCondition, areaDamageAction} from "./mechanics.mjs";
 import {hitChance} from "./weapons.mjs";
-import {parseGene, resolveGene, gradeGene, findGenes, normalizeGeneOCR} from "./genes.mjs";
+import {parseGene, resolveGene, gradeGene, findGenes, normalizeGeneOCR, exportGeneLibrary, importGeneLibrary, geneBackupLimit, recipientLimit} from "./genes.mjs";
 
 const cookingStates = new Map();
 const farmState = { query: "", selected: "material:55", repeatableOnly: false, showSpoilers: false };
@@ -1822,12 +1822,16 @@ function renderGenes() {
   const search=el("input",null,{type:"search",id:"gene-search",placeholder:"e.g. Ice Arrow"});
   const filter=el("select",null,{id:"gene-filter"});
   for(const [value,name] of [["all","All genes"],["available","Available"],["implanted","Implanted"]]) filter.append(el("option",name,{value}));
+  const grade=el("select",null,{id:"gene-grade"});
+  for(const [value,name] of [["all","All grades"],...["S","A","B","C","D"].map(t=>[t,t]),["pending","Not graded"]])
+    grade.append(el("option",name,{value}));
+  const libraryStatus=el("p",null,{role:"status",class:"gene-library-status small"});
   const save=el("button","Save reviewed gene",{type:"button",disabled:""});
   let records=[], staged=null;
-  try {const raw=JSON.parse(localStorage.getItem(store)??"[]");if(Array.isArray(raw))records=raw;} catch {status.textContent="Could not read the local library.";}
+  try {const raw=JSON.parse(localStorage.getItem(store)??"[]");if(Array.isArray(raw))records=raw;} catch {libraryStatus.textContent="Could not read the local library.";}
   function write(next) {
     try {localStorage.setItem(store,JSON.stringify(next)); records=next; drawLibrary();return true;}
-    catch {status.textContent="The browser could not save this change. The library was not modified.";return false;}
+    catch {libraryStatus.textContent="The browser could not save this change. The library was not modified.";return false;}
   }
   function tierBadge(tier, overall=false) {
     return el("span",tier??"—",{class:`gene-tier${overall?" gene-tier-overall":""}`,"data-tier":tier??"pending",role:"img","aria-label":tier?`${overall?"Overall grade":"Trait grade"} ${tier}`:"Not graded"});
@@ -1864,7 +1868,8 @@ function renderGenes() {
   }
   function drawLibrary(){
     dismissPreview?.();
-    const results=findGenes(records,search.value,filter.value);
+    const resolved=records.map(g=>resolveGene(g,data.geneEffects));
+    const results=findGenes(resolved,search.value,filter.value,grade.value);
     library.replaceChildren(el("p",`${results.length} of ${records.length} saved genes`));
     for(const gene of results){
       const item=el("section",null,{class:"gene-saved"});
@@ -1873,7 +1878,21 @@ function renderGenes() {
       implant.addEventListener("click",()=>write(records.map(g=>g.id===gene.id?{...g,implanted:!g.implanted}:g)));
       remove.addEventListener("click",()=>{if(confirm(`Delete ${gene.title}?`))write(records.filter(g=>g.id!==gene.id));});
       const actions=el("div",null,{class:"gene-actions"});actions.append(implant,remove);
-      item.append(details(gene),actions);library.append(item);
+      const note=el("input",null,{type:"text",maxlength:String(recipientLimit),value:gene.recipient??"",placeholder:"e.g. Mia — planned"});
+      const saveNote=el("button","Save note",{type:"submit"});
+      const form=el("form",null,{class:"gene-recipient"});
+      const label=el("label","Recipient note");label.append(note);
+      form.append(label,saveNote);
+      form.addEventListener("submit",event=>{
+        event.preventDefault();
+        if(write(records.map(g=>g.id===gene.id?{...g,recipient:note.value.trim()}:g))) {
+          libraryStatus.textContent="Recipient note saved.";
+          const next=[...library.querySelectorAll('.gene-saved')].find(item=>item.dataset.id===gene.id);
+          (next?.querySelector('.gene-recipient input')??search).focus({preventScroll:true});
+        }
+      });
+      item.dataset.id=gene.id;
+      item.append(details(gene),form,actions);library.append(item);
     }
   }
   const analyze=el("button","Review tooltip",{type:"button"});
@@ -1951,7 +1970,35 @@ function renderGenes() {
   });
   const reset=el("button","Reset gene library",{type:"button"});
   reset.addEventListener("click",()=>{if(records.length&&confirm("Permanently delete all saved genes in this browser?"))write([]);});
-  search.addEventListener("input",drawLibrary);filter.addEventListener("change",drawLibrary);
+  const backup=el("button","Export backup",{type:"button"});
+  const restore=el("button","Import backup",{type:"button"});
+  const backupFile=el("input",null,{type:"file",accept:".json,application/json",hidden:""});
+  backup.addEventListener("click",()=>{
+    try {
+      const blob=new Blob([exportGeneLibrary(records)],{type:"application/json"});
+      if(blob.size>geneBackupLimit) throw new RangeError("This library is too large for a single backup.");
+      const url=URL.createObjectURL(blob);
+      link("",url,{download:"elin-gene-library.json"}).click();
+      setTimeout(()=>URL.revokeObjectURL(url),30_000);
+    } catch (error) {libraryStatus.textContent=error.message;}
+  });
+  restore.addEventListener("click",()=>backupFile.click());
+  backupFile.addEventListener("change",async()=>{
+    const file=backupFile.files[0];backupFile.value="";
+    if(!file) return;
+    restore.disabled=true;
+    try {
+      if(file.size>geneBackupLimit) throw new RangeError("The backup exceeds the size limit.");
+      const text=await file.text();
+      if(!page.isConnected) return;
+      const next=importGeneLibrary(text,records,data.geneEffects);
+      const count=next.length-records.length;
+      if(!count) libraryStatus.textContent="No new genes in this backup.";
+      else if(write(next)) libraryStatus.textContent=`Imported ${count} ${count===1?"gene":"genes"}. Existing entries were kept.`;
+    } catch (error) {libraryStatus.textContent=error.message;}
+    finally {restore.disabled=false;}
+  });
+  search.addEventListener("input",drawLibrary);filter.addEventListener("change",drawLibrary);grade.addEventListener("change",drawLibrary);
   const editor=el("section",null,{class:"gene-editor"});
   const editorActions=el("div",null,{class:"gene-actions"});editorActions.append(save);
   const correction=el("details",null,{class:"gene-correction"});
@@ -1960,8 +2007,11 @@ function renderGenes() {
   const controls=el("div",null,{class:"gene-controls"});
   const searchField=el("div",null,{class:"gene-field"});searchField.append(el("label","Search saved genes",{for:search.id}),search);
   const statusField=el("div",null,{class:"gene-field"});statusField.append(el("label","Status",{for:filter.id}),filter);
-  controls.append(searchField,statusField,reset);
-  const collection=el("section",null,{class:"gene-library"});collection.append(el("h2","Local gene library"),controls,library);
+  const gradeField=el("div",null,{class:"gene-field"});gradeField.append(el("label","Grade",{for:grade.id}),grade);
+  controls.append(searchField,statusField,gradeField);
+  const backupActions=el("div",null,{class:"gene-actions gene-backup"});
+  backupActions.append(backup,restore,reset,backupFile,infoTip("How import works","Imports add new genes without replacing existing entries. Backups include recipient notes, but not screenshots."));
+  const collection=el("section",null,{class:"gene-library"});collection.append(el("h2","Local gene library"),controls,backupActions,libraryStatus,library);
   page.append(el("h1","DNA evaluator"),el("p","Paste a screenshot with Ctrl+V or ⌘V, or choose an image file. The screenshot is read in your browser and never sent to a server."),editor,collection);
   main.replaceChildren(page);drawLibrary();
 }
