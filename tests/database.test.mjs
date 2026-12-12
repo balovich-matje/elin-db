@@ -105,6 +105,21 @@ test('preserves sourced in-game descriptions independently of mechanical notes',
   assert.equal(getEntry(data,'material:55').description,null);
 });
 
+test('tutorial NPCs have sourced roles, dialogue IDs, and do not become farm targets', () => {
+  for(const [id,title] of [['fiama','Fiama'],['loytel','Loytel'],['ashland','Ashland'],['kettle','Kettle'],['farris','Farris'],['poppy','Poppy']]) {
+    const entry=getEntry(data,`chara:${id}`);
+    assert.equal(entry?.kind,'npc');
+    assert.equal(entry.name,title);
+    assert.equal(entry.dialogue,id);
+    assert.ok(entry.npcReference.role);
+    assert.equal(entry.farmTarget,null);
+    assert.ok(findEntries(data,title,'npc').some(e=>e.id===entry.id));
+  }
+  assert.equal(getEntry(data,'chara:loytel').npcReference.location,'zone:startSite');
+  assert.equal(getEntry(data,'zone:startSite').name,'Meadow');
+  assert.equal(getEntry(data,'chara:kettle').npcReference.location,null);
+});
+
 test('all 65 pinned skills are searchable and link back to a governing attribute', () => {
   const skills = findEntries(data, '', 'skill');
   assert.equal(skills.length, 65);
@@ -174,7 +189,7 @@ test('searches and filters the Stable slice by names, aliases, and item classes'
   assert.equal(findEntries(data,'','location').filter(x=>x.locationType==='Random Nefia type').length,6);
   assert.equal(getEntry(data,'zone:dungeon_factory').name,'Machinarium');
   assert.equal(getEntry(data,'zone:foxtown').name,'Mifu Village');
-  assert.equal(findEntries(data, '', 'npc').length, 2);
+  assert.equal(findEntries(data, '', 'npc').length, 6);
   assert.equal(findEntries(data, '長剣', 'gear')[0].id, 'thing:sword');
   assert.equal(findEntries(data, 'frontier inspector')[0].id, 'chara:loytel');
   assert.ok(findEntries(data, 'putty', 'creature').some(e=>e.id==='chara:putty'));

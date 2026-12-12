@@ -1281,7 +1281,11 @@ const percent = value => {
 };
 function resultFacts(rows) {
   const dl=el("dl",null,{class:"craft-facts"});
-  for(const [label,value] of rows) dl.append(el("dt",label),el("dd",String(value)));
+  for(const [label,value] of rows) {
+    const detail=el("dd");
+    detail.append(value instanceof Node ? value : String(value));
+    dl.append(el("dt",label),detail);
+  }
   return dl;
 }
 
@@ -1674,7 +1678,13 @@ function renderDatabase(route) {
           evidence(g.materialEvidence,"Pinned default material"));
       }
       if (entry.kind === "creature") page.append(el("p", "Source level is not a confirmed minimum spawn level. Drop tables are not verified in this slice."));
-      if (entry.kind === "npc") page.append(el("p", "Quest details and services are not documented in this slice."));
+      if (entry.npcReference) {
+        const npc=entry.npcReference, zone=npc.location && getEntry(data,npc.location);
+        page.append(el("h2","Role and dialogue"),el("p",npc.role),
+          resultFacts([["Early dialogue location", zone ? link(zone.name,databaseLink(zone.id,"location")) : "Not verified"],
+            ["Stable dialogue source",`${npc.workbook}${npc.branch ? ` · ${npc.branch}` : ""}`]]));
+        if(zone) page.append(el("p","Dialogue evidence only; later whereabouts can change.",{class:"small muted"}));
+      }
       if (entry.kind === "location") {
         page.append(el("p", entry.locationType === "Random Nefia type"
           ? "This is a procedural dungeon type, not a fixed map location. Source level is not a minimum danger or entry threshold."

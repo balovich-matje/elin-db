@@ -69,7 +69,7 @@ def build(snapshot_dir=None):
         "dagger", "helm", "shield", "shield_wood", "berry", "mushroom", "ingot", "ore_gem", "blunt_earth", "scythe_kumi", "luckydagger", "altar", "altar_machine", "altar_fox", "altar_fox2", "altar_strife",
     }, snapshot_dir)
     mills = selected_rows("recipes.csv", {"6"}, snapshot_dir)
-    zones = selected_rows("zones.csv", {"yowyn", "vernis", "vernis_mine", "tinkerCamp", "palmia", "dungeon"}, snapshot_dir)
+    zones = selected_rows("zones.csv", {"yowyn", "vernis", "vernis_mine", "tinkerCamp", "palmia", "dungeon", "startSite"}, snapshot_dir)
     categories = selected_rows("categories.csv", {"_seasoning", "seasoning", "bed", "meal_bread", "crafter",
                                                        "sword", "dagger", "head", "shield"}, snapshot_dir)
     if categories["_seasoning"]["_parent"] != "seasoning" or any(
@@ -188,7 +188,7 @@ def build(snapshot_dir=None):
             "slots": [{"item": f"thing:{m[2]}", "quantity": int(m[3] or 1), "optional": False, "color": bool(m[1])} for m in matches],
             "categoryAllowsEnhancement": "enc" in cat.get("tag", "").split(","), "evidence": evidence("things.csv", key),
         }
-    characters = selected_rows("charas.csv", {"spider_queen", "putty", "chicken", "fiama", "loytel", "golden_knight", "fairysan", "cat_black"}, snapshot_dir)
+    characters = selected_rows("charas.csv", {"spider_queen", "putty", "chicken", *NPC_REFERENCES, "golden_knight", "fairysan", "cat_black"}, snapshot_dir)
     materials = selected_rows("materials.csv", {"0", "1", "2", "3", "12", "13", "18", "19", "55", "107", "16", "17", "29", "31", "34", "36", "38", "41", "43", "69", "71", "75", "76", "92", "20"}, snapshot_dir)
     objects = selected_rows("objs.csv", {"6", "18", "35", "58", "72", "88"}, snapshot_dir)
     farm = build_farm(things, zones, records, materials, objects["18"], characters["spider_queen"])
@@ -621,7 +621,7 @@ def build_action_entries(elements):
 def build_world_entries(zones, gods):
     towns = {"yowyn", "vernis", "palmia", "kapul", "aquli", "foxtown", "foxtown_nefu", "mysilia", "derphy", "lumiest", "noyel"}
     types = {**{key: "Town" for key in towns}, "tinkerCamp": "Camp", "vernis_mine": "Named dungeon",
-             "truce_ground": "Landmark", "windrest": "Landmark"}
+             "truce_ground": "Landmark", "windrest": "Landmark", "startSite": "Starting area"}
     entries = {}
     for key, row in zones.items():
         location_type = "Random Nefia type" if row["type"].startswith("Zone_RandomDungeon") else types[key]
@@ -633,6 +633,7 @@ def build_world_entries(zones, gods):
             "farmTarget": "material:55" if key == "vernis_mine" else None,
             "related": {
                 "vernis_mine": ["zone:vernis"], "vernis": ["zone:vernis_mine"],
+                "startSite": ["chara:fiama", "chara:loytel"],
             }.get(key, []),
             "evidence": evidence("zones.csv", key),
         }
@@ -679,16 +680,33 @@ def build_gear_entries(snapshot_dir, farm_targets, elements):
     return entries
 
 
+# Paraphrases of the named English branches in the installed Drama workbooks.
+NPC_REFERENCES = {
+    "fiama": ("Early Meadow tutorial; offers early crafting recipes as the tutorial progresses.",
+              "startSite", "quest_fiama_reward"),
+    "loytel": ("Frontier inspector; gives the early shipping-box crafting task and provides materials.",
+               "startSite", "quest_shippingChest"),
+    "ashland": ("Explains settlement goals and crafting and posts introductory requests on the bulletin board.",
+                None, "startQuest"),
+    "kettle": ("Wandering alchemist associated with a progression-gated service.", None, None),
+    "farris": ("Talesinger of Olvina; has a dialogue branch tied to the Nymelle exploration quest.",
+               None, "QuestExploration_MeetFarris"),
+    "poppy": ("Named dog with a quest-related dialogue branch.", None, "quest_take"),
+}
+
+
 def build_database(characters, farm_targets):
     entries = {}
     for key, row in characters.items():
         if key in {"golden_knight", "fairysan", "cat_black"}:
             continue  # Reward identities are only rendered on opt-in god panels.
         entry = f"chara:{key}"
-        npc = key in {"fiama", "loytel"}
+        npc = key in NPC_REFERENCES
+        if npc and (row["chance"] != "0" or row["idText"] != key or entry in farm_targets):
+            raise ValueError(f"Pinned NPC identity or spawn scope changed: {key}")
         entries[entry] = {
             "name": row["name"], "nameJa": row["name_JP"], "kind": "npc" if npc else "creature",
-            "aliases": [row["aka"]] if key == "loytel" and row["aka"] else [],
+            "aliases": [row["aka"]] if npc and row["aka"] else [],
             "baseLevel": int(row["LV"]), "race": row["race"],
             "description": row["detail"] or None,
             "category": row["race"].replace("_", " ").capitalize() if not npc and row["race"] else None,
@@ -697,6 +715,10 @@ def build_database(characters, farm_targets):
             "farmTarget": entry if entry in farm_targets else None,
             "evidence": evidence("charas.csv", key),
         }
+        if npc:
+            role, location, branch = NPC_REFERENCES[key]
+            entries[entry]["npcReference"] = {"role": role, "location": f"zone:{location}" if location else None,
+                                               "workbook": f"{key}.xlsx", "branch": branch}
     return entries
 
 
