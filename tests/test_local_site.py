@@ -21,6 +21,8 @@ class LocalSiteTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             for name in ("index.html", "app.js", "cooking.mjs", "crafting.mjs", "farm.mjs", "guides.mjs", "database.mjs", "gods.mjs", "weapons.mjs", "mechanics.mjs", "style.css"):
                 self.assertTrue((out / name).is_file(), name)
+            self.assertIn('rel="icon" type="image/svg+xml" href="favicon.svg"', (out / "index.html").read_text())
+            self.assertEqual((out / "favicon.svg").read_bytes(), (ROOT / "site/favicon.svg").read_bytes())
             bundle = json.loads((out / "ingredients.json").read_text())
             self.assertIn("recipe:734", bundle["recipes"])
             from PIL import Image, ImageChops
