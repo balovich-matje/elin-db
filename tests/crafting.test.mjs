@@ -1,0 +1,65 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {findRecipes, enhancementFixture} from '../site/crafting.mjs';
+
+const data = JSON.parse(readFileSync(new URL('../data/local/ingredients.json', import.meta.url)));
+
+test('craft quality separates recipe difficulty, familiarity, and the static bypass', async () => {
+  const {craftQuality} = await import('../site/crafting.mjs');
+  assert.deepEqual([15,16,19,20,30,40].map(skill => craftQuality({skill,difficulty:20})), [-10,0,0,10,20,20]);
+  assert.equal(craftQuality({skill:20,difficulty:20,familiarity:10}),40);
+  assert.equal(craftQuality({skill:16,difficulty:20,familiarity:10}),0);
+  assert.equal(craftQuality({skill:20,difficulty:20,staticLevel:true}),0);
+});
+
+test('harvest checks distinguish the Obsidian vein from raw hardness and let exact ties pass', async () => {
+  const {harvestCheck} = await import('../site/crafting.mjs');
+  const inputs = {base:10,hardness:60,objectHp:150,toolHardness:60,efficiency:100};
+  assert.deepEqual(harvestCheck({...inputs,skill:26}), {required:100,power:99,passes:false,workEfficiency:70,minSkill:27});
+  assert.equal(harvestCheck({...inputs,skill:27}).passes,true);
+  assert.equal(harvestCheck({...inputs,skill:0,gathering:true}).passes,true);
+  assert.equal(harvestCheck({...inputs,skill:26,blessing:1}).power,100);
+  assert.equal(harvestCheck({base:1,hardness:10,skill:0,toolHardness:10,efficiency:25}).power,2);
+});
+
+test('chopping an existing log uses axe material hardness, not Lumberjacking level', async () => {
+  const {splitLog}=await import('../site/crafting.mjs');
+  assert.deepEqual(splitLog(20), {progress:[9,21], planks:[1,2]});
+  assert.deepEqual(splitLog(56), {progress:[5,12], planks:[1,2]});
+  assert.deepEqual(splitLog(220), {progress:[2,4], planks:[1,2]});
+  assert.deepEqual(splitLog(1000).progress,[2,2]);
+});
+
+test('finds bed by name, localization, station, or ingredient without inventing matches', () => {
+  const [bed] = findRecipes(data, 'bed');
+  assert.equal(bed.station, 'thing:factory_wood');
+  assert.equal(bed.skill, 'carpentry');
+  assert.equal(bed.recipeLevel, 1);
+  assert.equal(bed.learning, 'inspiration_candidate');
+  assert.deepEqual(bed.slots.map(({quantity, item, color}) => [quantity, item, color]),
+    [[4, 'thing:log', false], [4, 'thing:dye', true]]);
+  for (const q of [data.records['thing:bed'].nameJa, "carpenter's table", 'dye']) {
+    assert.ok(findRecipes(data, q).some(r => r.id === bed.id));
+  }
+  assert.deepEqual(findRecipes(data, '<unknown>'), []);
+  const torch = findRecipes(data,'torch').find(r=>r.output==='thing:torch');
+  assert.equal(torch?.station,'thing:workbench');
+  assert.deepEqual(torch.slots.map(s=>[s.item,s.quantity]),[['thing:log',2],['thing:resin',1]]);
+  assert.ok(Object.keys(data.crafting).length>=190);
+  const [bonfire] = findRecipes(data, 'bonfire');
+  assert.equal(bonfire.learning, 'always_known');
+  assert.equal(bonfire.station, null);
+  assert.equal(bonfire.skill, "handicraft");
+  assert.equal(findRecipes(data, "carpenter's table").find(r => r.output === "thing:factory_wood").skill, "handicraft");
+});
+
+test('scoped bed branch includes no enhancement and adds up exactly; pizza is ineligible', () => {
+  const [bed] = findRecipes(data, 'bed');
+  const branch = enhancementFixture(bed, 10);
+  assert.equal(branch.denominator, 1800);
+  assert.deepEqual(branch.counts, {0: 1500, 3: 137, 4: 77, 5: 47, 6: 27, 7: 12});
+  assert.equal(Object.values(branch.counts).reduce((a,b) => a+b, 0), branch.denominator);
+  assert.equal(enhancementFixture(bed, 9), null);
+  assert.equal(enhancementFixture(findRecipes(data, 'pizza')[0], 10), null);
+});

@@ -1,0 +1,114 @@
+{
+  "building": {
+    "mechanics": ["Construction is marked unused in the pinned Stable build. The original description remains in the game data, but no active Construction check was found. Placing structures is distinct from crafting their component items."],
+    "runtime": "Pinned elements.csv row 288 (unused); numeric references reviewed in installed IL"
+  },
+  "shield": {
+    "practice": "Take eligible hits in Shield style or land shield bashes. Shield enchantments also have separate trigger rules; the bash calculator does not apply to all of them.",
+    "runtime": "Card.DamageHP; AttackProcess.Perform / ProcShieldEncs"
+  },
+  "controlmana": {
+    "practice": "In the modeled splash branch, skipping or reducing damage to a friend can train the caster’s Control Magic when that recipient is the first character on the tile.",
+    "runtime": "ActEffect.DamageEle"
+  },
+  "taming": {
+    "mechanics": ["Brushing improves hygiene and can increase affinity. Successful recruitment is a separate check; a better brushing roll alone does not guarantee a new ally. Capped donor stats from milk apply during baby growth, not when milking livestock."],
+    "practice": "Brush an interested target or feed eligible milk to a baby. Brushing can award experience on positive or negative affinity checks; milk awards it to the baby’s master, or to the player when there is no master.",
+    "related": ["attribute:CHA", "skill:milking"],
+    "runtime": "AI_TendAnimal / brushing and finish branches; TraitToolBrush; TraitDrinkMilkMother.OnDrink"
+  },
+  "milking": {
+    "mechanics": ["Milking is marked unused in this Stable build. The in-game description is still present, but no manual milking action, skill effect, or training method was found.", "Livestock can still produce milk as part of the settlement’s daily routine. The production check uses the animal’s race and settlement modifiers, not Milking. Milk used to raise a baby also checks Taming, not Milking."],
+    "related": ["skill:taming"],
+    "runtime": "Pinned elements.csv row 235 (unused); FactionBranch.DailyOutcome; Card.MakeMilk; TraitDrinkMilkMother.OnDrink"
+  },
+  "lumberjack": {
+    "practice": "Fell eligible trees or stumps, or use a lumberjacking tool to turn loose logs into planks. The latter grants Lumberjacking experience even though the skill does not affect its progress requirement or yield.",
+    "runtime": "TaskHarvest; BaseTaskHarvest.SetTarget / GetToolEfficiency; TaskChopWood.CanProgress / OnCreateProgress; objs.csv row 72; materials.csv rows 1 and 2"
+  },
+  "fishing": {
+    "mechanics": ["Use a fishing rod and bait at exposed water without snow, or in an underwater zone. A harder rod material reduces the stamina cost of large catches. Skill changes bite and reel checks, the loot generation level, and the number of fish you can reel in at once."],
+    "practice": "Land catches. Experience increases with catch tier and stack size; a cast that produces nothing does not grant the catch award.",
+    "runtime": "AI_Fish.Run / Makefish / ProgressFish.OnProgress and OnProgressComplete"
+  },
+  "farming": {
+    "mechanics": ["Reaping a seed and improving it are separate checks. Soil over capacity makes the manual seed-drop check harder; tilled farmland helps. Some Nefia pasture generation can produce already-leveled seeds through a separate branch, capped by dungeon danger and two-thirds of Farming, rounded down."],
+    "practice": "Plow eligible land, water tiles that need watering, or reap seeds. Reaping trains Farming separately from the tool or harvest skill used for the task.",
+    "runtime": "TraitSeed.MakeSeed / LevelSeed; GrowSystem.Grow / TryPopSeed; TaskPlow / TaskWater / TaskHarvest; Zone pasture generation"
+  },
+  "stealing": {
+    "mechanics": ["Pickpocket unlocks Sleight of Hand at level 1. At Pickpocket 25, the Golden Finger feat can bypass Immunity to pickpocket. Godhood and Goddesshood still block theft, and bypassed immunity still doubles the witness roll bound."],
+    "practice": "Use Pickpocket on an eligible target. Progress checks that go unnoticed grant experience, with more for nearby eligible witnesses up to a cap; completing the theft grants a separate award.",
+    "runtime": "AI_Steal.Run; Point.ListWitnesses / TryWitnessCrime; elements.csv row 1662"
+  },
+  "music": {
+    "practice": "Play an instrument to nearby listeners. Both good and bad reactions can train Music, but a good reaction gives a larger award outside user zones. Practicing the song itself is tracked separately.",
+    "runtime": "AI_PlayMusic.Run / ThrowReward; Ability.GetPower (Song branch); QuestMusic.OnInit"
+  },
+  "anatomy": {
+    "mechanics": ["Anatomy 10, 25 and 40 unlock eligibility for Looter ranks 1–3. The feat gives a 25%, 50% or 75% chance to upgrade eligible rare-drop equipment. This is a separate quality roll on a drop, not a higher chance for the equipment to drop."],
+    "practice": "Kill eligible enemies with a character who has Anatomy, or slaughter an eligible faction creature with the butcher’s tool. Kills that produce a corpse through the Anatomy roll train the skill more than other eligible kills." ,
+    "runtime": "Card.SpawnLoot; AI_Slaughter.Run; elements.csv row 1660"
+  },
+  "climbing": {
+    "mechanics": ["The game lists Climbing as an Endurance skill for mountains and elevated terrain. In this Stable build, no active Climbing skill check was found in the movement code reviewed. There is no verified slope limit, Speed bonus, or practice method to calculate here."],
+    "runtime": "Pinned elements.csv row 242; reviewed Chara movement, Cell and path-related skill references"
+  },
+  "cooking": {
+    "mechanics": ["Effective Cooking below a recipe's level increases its skill-related failure chance. Reaching the recipe level eliminates that particular failure roll; spoiled ingredients are a separate issue. The recipe level is not a hard lock on crafting."],
+    "practice": "Cook a known recipe at the appropriate station. The crafting task awards experience to the skill required by the recipe.",
+    "runtime": "RecipeCard.Craft; TaskCraft; RecipeSource.GetReqSkill",
+    "links": [{"label":"Try the pizza cooking calculator", "href":"#dish=recipe%3A734"}]
+  },
+  "carpentry": {
+    "mechanics": ["Carpentry is the required skill for recipes such as the wooden bed. The station and recipe determine which skill is checked; the ingredient material alone does not determine it."],
+    "practice": "Complete crafts whose recipe lists Carpentry, such as a wooden bed at the Carpenter’s Table.",
+    "runtime": "RecipeSource.GetReqSkill; TaskCraft.OnProgressComplete",
+    "links": [{"label":"Find Carpentry recipes in Crafting assistant", "href":"#view=crafting"}]
+  },
+  "mining": {
+    "mechanics": ["A target being present and being mineable are separate checks. For mining blocks, the game checks whether the equipped tool can mine the target, then checks hardness. The material's hardness is not simply a minimum player Mining level."],
+    "practice": "Mine eligible blocks. The mining task can award practice while striking the block and again on completion.",
+    "runtime": "TaskMine.CanMine / OnCreateProgress / OnProgressComplete",
+    "links": [{"label":"Obsidian locations and harvest gates in Farm picker", "href":"#view=farm&q=obsidian"}]
+  },
+  "weightlifting": {
+    "mechanics": ["Each effective level adds 2s to carrying capacity before special multipliers and the overall cap. Strength and Endurance also contribute independently."],
+    "practice": "The player can gain periodic Weightlifting experience while burdened; the experience award increases with the burden stage.",
+    "runtime": "Chara.WeightLimit; Chara burden update"
+  },
+  "twohand": {
+    "mechanics": ["With a weapon in the Two Hand attack style, effective skill 15–29 adds 25% to the weapon enchantment calculation; skill 30 or more adds 50%. For Earthquake, this boosts the contribution from Mace to the damage calculation, not the chance to trigger."],
+    "practice": "Land qualifying attacks in the Two Hand attack style. The attack code trains the active style on the first qualifying strike.",
+    "runtime": "AttackProcess.GetTwoHandEncBonus / Perform",
+    "related": ["religion:earth"]
+  },
+  "tactics": {
+    "mechanics": ["Tactics contributes to the damage multiplier for ordinary melee weapons. Weapon skill and its governing attribute also contribute; Tactics is not itself a flat damage bonus."],
+    "practice": "Land qualifying melee attacks. Ranged weapons and magic-device attacks use different training branches.",
+    "runtime": "AttackProcess.Prepare / Perform"
+  },
+  "evasion": {
+    "mechanics": ["The attack check adds the defender’s effective Evasion to floor(the defender’s Perception ÷ 3), then applies diminishing returns before adding the defender’s DV. Evasion points are not percentage points of dodge chance."],
+    "runtime": "AttackProcess hit and evasion calculation",
+    "related": ["attribute:DV"]
+  },
+  "casting": {
+    "mechanics": ["Casting improves the player's chance to cast a spell. The check also uses the spell's own level, difficulty and cost, plus penalties from equipment, riding and some conditions. NPCs use a separate chance calculation."],
+    "practice": "Use spells that spend MP. The MP-cost branch awards Casting experience before the casting-success roll, so a failed cast can still train it.",
+    "runtime": "Chara spell cost path; Chara.CalcCastingChance"
+  },
+  "faith": {
+    "mechanics": ["Effective Faith normally caps the Piety gained through offerings. Faith is the skill; Piety is favor with your current god and is what the gift thresholds check."],
+    "practice": "Make suitable offerings at your god's altar or use manual Pray when the prayer can take effect.",
+    "runtime": "TraitAltar; ActPray.TryPray; Religion.GetGiftRank",
+    "related": ["attribute:piety"],
+    "links": [{"label":"Read the worship mechanics guide", "href":"#view=worship"}]
+  },
+  "weaponBlunt": {
+    "mechanics": ["Mace is the weapon skill for blunt weapons such as the Earth Hammer. It contributes to ordinary attacks and is also an input to the Earthquake enchantment's separate damage roll."],
+    "practice": "Land qualifying attacks with a weapon whose skill is Mace.",
+    "runtime": "AttackProcess.Prepare / Perform / ProcAbility",
+    "related": ["religion:earth"]
+  }
+}

@@ -1,0 +1,7 @@
+__pycache__/
+/data/local/
+/node_modules/
+/.pages/
+.DS_Store
+.env
+.env.*

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920">
+  <defs>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".69" numOctaves="3" seed="31"/></filter>
+    <radialGradient id="edge"><stop stop-color="#b9c9e5" stop-opacity=".36"/><stop offset="1" stop-color="#b9c9e5" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="1130" cy="175" rx="380" ry="260" fill="url(#edge)" opacity=".26"/>
+  <g stroke="#b6c8e6" fill="none" opacity=".20">
+    <path d="M914 287Q1063-9 1389 187M955 319Q1105 55 1402 196M1002 331Q1144 110 1417 206"/>
+    <circle cx="1155" cy="176" r="93"/><circle cx="1155" cy="176" r="101" stroke-dasharray="1 7"/>
+    <path d="M1155 62v18m0 192v17m-113-113h17m192 0h18m-248 162 44 31 66-26 57 29 62-29 89 17"/>
+  </g>
+  <g fill="#d5e0f3" opacity=".37">
+    <circle cx="95" cy="151" r="1.3"/><circle cx="255" cy="92" r="1"/><circle cx="1400" cy="110" r="1.6"/><circle cx="998" cy="72" r="1.4"/><circle cx="1065" cy="369" r="2"/><circle cx="1131" cy="343" r="2"/><circle cx="1188" cy="372" r="1.7"/><circle cx="1250" cy="343" r="2"/><circle cx="1339" cy="360" r="2"/><circle cx="485" cy="147" r="1.2"/><circle cx="72" cy="349" r="1.4"/>
+  </g>
+  <g fill="none" stroke="#8d9fb9" opacity=".16">
+    <path d="M-40 686C161 800 305 421 549 570S857 809 1057 597s305-108 437-8"/>
+    <path d="M-40 718C157 832 310 454 547 604S874 843 1060 631s303-107 434-7"/>
+    <path d="M-40 751C153 865 318 489 543 639S879 875 1065 665s301-109 429-5"/>
+    <path d="M-40 786C148 900 323 525 537 675S884 909 1069 699s300-108 425-5"/>
+  </g>
+  <path d="M0 0h1440v920H0z" filter="url(#grain)" opacity=".045"/>
+</svg>

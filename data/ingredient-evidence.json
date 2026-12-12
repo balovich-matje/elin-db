@@ -1,0 +1,28 @@
+{
+  "origin": {
+    "candidate": "dough_bread",
+    "origin": "dough",
+    "match": {"name": "bread dough", "name_JP": "パン生地", "tiles": "3411", "components": "chunk"},
+    "evidence": {
+      "kind": "inferred_join",
+      "source": "SourceCard workbook, Food sheet, bread dough row (CSV record 89 when checked)",
+      "url": "https://docs.google.com/spreadsheets/d/175DaEeB-8qU3N4iBTnaal1ZcP5SU6S_Z/gviz/tq?tqx=out:csv&sheet=Food",
+      "observedOrigin": "dough",
+      "authoringCsvSha256": "a850d1b7a5c9fbec522d63008c7481c55c6b11b1f250115404f548dea48ebd67",
+      "note": "The live authoring row has a blank ID; English/Japanese names, tile ID and components agree with the pinned dough_bread export. Recipe.Ingredient.IsValidIngredient in the installed Stable assembly accepts exact ID or origin for this slot. The runtime origin was not observed in-game."
+    }
+  },
+  "acquisition": {
+    "target": "thing:wheat",
+    "place": "zone:yowyn",
+    "method": "Reap wheat seeds from ripe town plants with a sickle, then grow and harvest the wheat on your own land.",
+    "caveat": "Town harvesting may cost karma. No yield or reset rate verified.",
+    "spoiler": false,
+    "evidence": {"kind": "community", "url": "https://ylvapedia.wiki/index.php?title=Elin:Farming&oldid=49727", "section": "Edible crops; Seeds are obtained from; Farming"}
+  },
+  "unknowns": [
+    "No complete list of eligible ingredient variants or seasoning descendants was imported.",
+    "No direct vanilla gameplay confirmation of the bread dough origin or Yowyn harvesting was performed.",
+    "Pizza learning route, roll outcomes and unlisted acquisition methods are outside this fixture."
+  ]
+}

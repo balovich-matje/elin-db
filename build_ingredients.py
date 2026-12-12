@@ -1,0 +1,961 @@
+"""Build the small local Stable ingredient fixture using only the standard library."""
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import re
+from pathlib import Path
+import urllib.request
+
+ROOT = Path(__file__).resolve().parent
+COMMIT = "b2305e8f01a6c4c9b2a1d3a263f66fd6e0e20d55"
+BUILD = "EA 23.362 Patch 1"
+SNAPSHOT = f"https://raw.githubusercontent.com/pocke/elin-chara-viewer/{COMMIT}/db/EA%2023.362%20Patch%201"
+HASHES = {
+    "materials.csv": "ffd916e7d60493a02551fdd25b44e17a6e66073e43a721f581b403758c057dd7",
+    "objs.csv": "d406a2e739613295fdbc71f99438edf48194a461affd51f4c0cd7fa332357518",
+    "charas.csv": "82ecde76e5b3e18b078ebbb05004576705851a9d5b718c511230f24c045cefde",
+    "religions.csv": "99943686819f2bd368191eee268f3c6772460de102bfcf207de52af83bd6952d",
+    "races.csv": "1c6e31f9a6ee12b526a0062d4e59f97b22e7de861ffe02a81f5be98ad6e2467a",
+    "jobs.csv": "0716fcd202913abd6988bb674f46081615806a3688758414d0aaa785299dd2fa",
+    "elements.csv": "38fe3c2f728775760737a49a804ef0c19c125870ecec018f8e1294e0c1703334",
+    "calc.csv": "1cb391e8e22e80a141703933f57c09e2019ee068da560deb3bdde6a4444b09b3",
+    "stats.csv": "2641207b596a8daf405ff784f026353b555c454b23fe3f1ab5d3baa4e52ba7f3",
+    "things.csv": "23250b3c940be40e037185ba1930c11c7a739deb6c0089f0b5c65eef040dae1f",
+    "recipes.csv": "1a0392d8cbf1c728a254e823ae6eea7754827b3d84a0df324172d85edb256ba7",
+    "categories.csv": "0cd795784952feaace21f81ff165ab32bd2ba212b3284745789d32f3d4202e71",
+    "zones.csv": "35d86c6dbf20cc1987fd915b3b2f09b69a94f6152f72e8d8f414ce4d56585fde",
+}
+
+
+def read_snapshot(table, snapshot_dir):
+    url = f"{SNAPSHOT}/{table}"
+    if snapshot_dir is None:
+        with urllib.request.urlopen(url, timeout=15) as response:
+            raw = response.read(8 * 1024 * 1024)
+    else:
+        raw = (snapshot_dir / table).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != HASHES[table]:
+        raise ValueError(f"Snapshot checksum mismatch: {table}")
+    return raw
+
+
+def selected_rows(table, ids, snapshot_dir):
+    raw = read_snapshot(table, snapshot_dir)
+    rows = {}
+    for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
+        if row["id"] in ids:
+            if row["id"] in rows:
+                raise ValueError(f"Duplicate ID in {table}: {row['id']}")
+            rows[row["id"]] = row
+    if rows.keys() != ids:
+        raise ValueError(f"Missing from {table}: {sorted(ids - rows.keys())}")
+    return rows
+
+
+def evidence(table, key):
+    return {"kind": "snapshot", "table": table, "key": key, "url": f"{SNAPSHOT}/{table}"}
+
+
+def build(snapshot_dir=None):
+    notes = json.loads((ROOT / "data/ingredient-evidence.json").read_text(encoding="utf-8"))
+    things = selected_rows("things.csv", {
+        "734", "dough", "dough_bread", "wheat", "rice_plant", "yeast", "oven",
+        "millstone", "vegi", "meat", "nuts", "sugar",
+        "bed", "factory_wood", "workbench", "bonfire", "log", "dye", "resin", "plank", "rock",
+        "ore", "sword", "weapon_wood", "string", "stick", "rune",
+        "dagger", "helm", "shield", "shield_wood", "berry", "mushroom", "ingot", "ore_gem", "blunt_earth", "scythe_kumi", "luckydagger", "altar", "altar_machine", "altar_fox", "altar_fox2", "altar_strife",
+    }, snapshot_dir)
+    mills = selected_rows("recipes.csv", {"6"}, snapshot_dir)
+    zones = selected_rows("zones.csv", {"yowyn", "vernis", "vernis_mine", "tinkerCamp", "palmia", "dungeon"}, snapshot_dir)
+    categories = selected_rows("categories.csv", {"_seasoning", "seasoning", "bed", "meal_bread", "crafter",
+                                                       "sword", "dagger", "head", "shield"}, snapshot_dir)
+    if categories["_seasoning"]["_parent"] != "seasoning" or any(
+        things[key]["category"] != "_seasoning" for key in ("yeast", "sugar")
+    ):
+        raise ValueError("Pinned pizza seasoning relationship changed")
+    pizza = things["734"]
+    mill = mills["6"]
+    origin = notes["origin"]
+    anchor = origin["match"]
+    candidate = things[origin["candidate"]]
+    if {key: candidate[key] for key in anchor} != anchor or origin["origin"] not in things:
+        raise ValueError("Bread dough origin evidence does not match the pinned row")
+    if mill["thing"] != origin["candidate"]:
+        raise ValueError("Pinned processor output does not match the documented dough")
+    if pizza["factory"] not in things or things["millstone"]["trait"].split(",")[0] != mill["factory"]:
+        raise ValueError("Missing or mismatched station")
+
+    slots = []
+    for raw in pizza["components"].split(","):
+        optional = raw.startswith("+")
+        token = raw.removeprefix("+")
+        kind = "category" if token.startswith("#") else "thing_or_origin"
+        key = token.removeprefix("#")
+        if kind == "thing_or_origin" and key not in things:
+            raise ValueError(f"Unresolved pizza slot: {raw}")
+        candidates = [f"thing:{origin['candidate']}"] if key == origin["origin"] and kind == "thing_or_origin" else []
+        slots.append({"raw": raw, "optional": optional, "quantity": 1,
+                      "match": {"kind": kind, "id": key}, "documentedCandidates": candidates,
+                      "candidateCoverage": "partial" if candidates else "unknown"})
+
+    processor_slots = []
+    for raw in (mill["ing1"], mill["ing2"], mill["ing3"]):
+        if not raw:
+            continue
+        ids = raw.split(",")
+        if not set(ids) <= things.keys():
+            raise ValueError(f"Unresolved processor slot: {raw}")
+        processor_slots.append({"raw": raw, "optional": False, "quantity": 1,
+                                "options": [f"thing:{key}" for key in ids]})
+
+    records = {f"thing:{key}": {"name": row["name"], "nameJa": row["name_JP"],
+                               "category": row["category"], "evidence": evidence("things.csv", key)}
+               for key, row in things.items()}
+    records.update({f"zone:{key}": {"name": row["name"], "nameJa": row["name_JP"],
+                                    "evidence": evidence("zones.csv", key)}
+                    for key, row in zones.items()})
+    for key in ("dough_bread", "yeast", "sugar"):
+        values = {part.split("/")[0]: int(part.split("/")[1]) if "/" in part else 1
+                  for part in things[key]["elements"].split(",") if part}
+        records[f"thing:{key}"]["rawNutrition"] = values["nutrition"]
+        records[f"thing:{key}"]["rawMainTraits"] = {trait: values[trait]
+            for trait in ("STR", "END", "DEX", "PER", "LER", "WIL", "MAG", "CHA") if trait in values}
+    crafting = {}
+    for key in ("bed", "factory_wood", "workbench", "bonfire", "734"):
+        row = things[key]
+        factory = row["factory"]
+        station = None if factory == "self" else f"thing:{factory}"
+        if station is not None and station not in records:
+            raise ValueError(f"Unknown crafting station: {factory}")
+        skill = "handicraft"  # TraitSelfFactory or TraitCrafter default in this slice.
+        if station is not None:
+            params = things[factory]["trait"].split(",")
+            if len(params) > 1 and params[1]:
+                skill = params[1]
+        if key == "734":
+            craft_slots = [{"item": f"thing:{slot['match']['id']}" if slot["match"]["kind"] != "category" else None,
+                            "category": slot["match"]["id"] if slot["match"]["kind"] == "category" else None,
+                            "quantity": slot["quantity"], "optional": slot["optional"], "color": False}
+                           for slot in slots]
+        else:
+            craft_slots = []
+            for raw in row["components"].split(","):
+                item, _, quantity = raw.removeprefix("$").partition("/")
+                if item not in things:
+                    raise ValueError(f"Unresolved crafting slot: {raw}")
+                craft_slots.append({"item": f"thing:{item}", "quantity": int(quantity or "1"),
+                                    "optional": False, "color": raw.startswith("$")})
+        recipe_key = row["recipeKey"]
+        if recipe_key == "*":
+            learning = "always_known"
+        elif not recipe_key and not (set(row["tag"].split(",")) & {"hiddenRecipe", "oneblock_only"}):
+            learning = "inspiration_candidate"
+        else:
+            learning = "unknown"
+        crafting[f"recipe:{key}"] = {
+            "output": f"thing:{key}", "station": station, "quickCraft": factory == "self",
+            "skill": skill, "recipeLevel": int(row["LV"]), "learning": learning, "slots": craft_slots,
+            "categoryAllowsEnhancement": "enc" in categories[row["category"]]["tag"].split(","),
+            "evidence": evidence("things.csv", key),
+        }
+    # Only stations whose skill behavior is already understood, and literal ingredient slots.
+    all_things = {r["id"]: r for r in csv.DictReader(io.StringIO(read_snapshot("things.csv", snapshot_dir).decode("utf-8-sig")))}
+    all_categories = {r["id"]: r for r in csv.DictReader(io.StringIO(read_snapshot("categories.csv", snapshot_dir).decode("utf-8-sig")))}
+    stations = {"factory_wood": "carpentry", "factory_stone": "sculpture", "factory_metal": "blacksmith",
+                "loom": "weaving", "workbench": "handicraft", "self": "handicraft"}
+    for key, row in all_things.items():
+        factory = row["factory"]
+        cat = all_categories.get(row["category"], {})
+        if f"recipe:{key}" in crafting or factory not in stations or not row["components"] or not row["name"] or not row["LV"].isdigit() or row["category"] == "block" or cat.get("_parent") == "block":
+            continue
+        matches = [re.fullmatch(r"(\$?)([^$/#?+]+)(?:/([1-9][0-9]*))?", token) for token in row["components"].split(",")]
+        if not all(m and m[2] in all_things for m in matches):
+            continue
+        if set(row["tag"].split(",")) & {"hiddenRecipe", "oneblock_only", "godArtifact"}:
+            continue
+        station = None if factory == "self" else f"thing:{factory}"
+        for id_ in {key, *(m[2] for m in matches), *([factory] if station else [])}:
+            item = all_things[id_]
+            records.setdefault(f"thing:{id_}", {"name": item["name"], "nameJa": item["name_JP"], "category": item["category"],
+                                                  "evidence": evidence("things.csv", id_)})
+        crafting[f"recipe:{key}"] = {
+            "output": f"thing:{key}", "station": station, "quickCraft": station is None,
+            "skill": stations[factory], "recipeLevel": int(row["LV"]),
+            "learning": "always_known" if row["recipeKey"] == "*" else "inspiration_candidate" if not row["recipeKey"] else "unknown",
+            "slots": [{"item": f"thing:{m[2]}", "quantity": int(m[3] or 1), "optional": False, "color": bool(m[1])} for m in matches],
+            "categoryAllowsEnhancement": "enc" in cat.get("tag", "").split(","), "evidence": evidence("things.csv", key),
+        }
+    characters = selected_rows("charas.csv", {"spider_queen", "putty", "chicken", "fiama", "loytel", "golden_knight", "fairysan", "cat_black"}, snapshot_dir)
+    materials = selected_rows("materials.csv", {"0", "1", "2", "3", "12", "13", "18", "19", "55", "107", "16", "17", "29", "31", "34", "36", "38", "41", "43", "69", "71", "75", "76", "92", "20"}, snapshot_dir)
+    objects = selected_rows("objs.csv", {"6", "18", "35", "58", "72", "88"}, snapshot_dir)
+    farm = build_farm(things, zones, records, materials, objects["18"], characters["spider_queen"])
+    religion_raw = read_snapshot("religions.csv", snapshot_dir)
+    gods = {r["id"]: r for r in csv.DictReader(io.StringIO(religion_raw.decode("utf-8-sig")))}
+    faith_elements = {r["alias"]: r for r in csv.DictReader(io.StringIO(read_snapshot("elements.csv", snapshot_dir).decode("utf-8-sig")))}
+    arrow_calc = selected_rows("calc.csv", {"arrow_"}, snapshot_dir)["arrow_"]
+    if tuple(arrow_calc[k] for k in ("num", "sides", "bonus")) != ("1+p/160+e/30", "8+p/12", "p/25"):
+        raise ValueError("Arrow spell calculation changed")
+    heal_keys = {"SpHealLight", "SpHealHeavy", "SpHealCritical", "SpHeal", "SpHealTouch", "SpHealEris", "SpHealOdina"}
+    heal_rows = selected_rows("calc.csv", heal_keys, snapshot_dir)
+    database_actions = build_action_entries(faith_elements)
+    for key, row in heal_rows.items():
+        action = database_actions[f"spell:{key}"]["action"]
+        if faith_elements[key]["proc"] == "Heal":
+            action.update(preview="heal", diceFields=[row[k] for k in ("num", "sides", "bonus")])
+    conditions = {r["alias"]: r for r in csv.DictReader(io.StringIO(read_snapshot("stats.csv", snapshot_dir).decode("utf-8-sig")))}
+    condition = conditions["ConBuffStats"]
+    if (condition["duration"], condition["durationMax"], condition["gainRes"], condition["defenseAttb"], condition["resistance"]) != ("p/8+5", "999", "0", "", ""):
+        raise ValueError("Speed condition calculation changed")
+    for key, proc in (("spell:SpSpeedUp", "BuffStats,SPD"), ("spell:SpSpeedDown", "DebuffStats,SPD"),
+                      ("ability:ActLulwyTrick", "LulwyTrick,SPD")):
+        if faith_elements[key.split(":")[1]]["proc"] != proc:
+            raise ValueError(f"Speed action branch changed: {key}")
+        database_actions[key]["action"].update(preview="speed", conditionEvidence=evidence("stats.csv", condition["id"]))
+    combat_conditions = {
+        "SpHero": ("Buff", "ConHero", "p/4+10", "0", "", "STR,p/30+5,DEX,p/30+5", "ConFear,ConConfuse"),
+        "SpHolyVeil": ("Buff", "ConHolyVeil", "p/6+5", "0", "", "", "ConFear"),
+        "SpWeakness": ("Debuff", "ConWeakness", "p/50+10", "999", "WIL", "", ""),
+        "SpBane": ("Debuff", "ConBane", "p/50+10", "999", "LER", "LUC,-50-p/3", ""),
+    }
+    for key, (branch, alias, duration, cap, defense, effects, nullify) in combat_conditions.items():
+        row = conditions[alias]
+        expected = (duration, cap, defense, effects, nullify, "20" if branch == "Debuff" else "10", "20" if branch == "Debuff" else "0", "", "")
+        fields = ("duration", "durationMax", "defenseAttb", "elements", "nullify", "hexPower", "gainRes", "negate", "resistance")
+        if tuple(row[k] for k in fields) != expected or faith_elements[key]["proc"] != f"{branch},{alias}":
+            raise ValueError(f"Combat condition changed: {key}")
+        database_actions[f"spell:{key}"]["action"].update(preview="combatCondition", conditionEvidence=evidence("stats.csv", row["id"]))
+    area_calcs = selected_rows("calc.csv", {"missile_", "breathe_"}, snapshot_dir)
+    for key, row in faith_elements.items():
+        family = {("ActMissile", "Missile", "SPELL"): "missile", ("ActBreathe", "Breathe", "ABILITY"): "breath"}.get((row["type"],row["proc"],row["group"]))
+        if not family:
+            continue
+        calc = "missile_" if family == "missile" else "breathe_"
+        fields = tuple(area_calcs[calc][f] for f in ("num", "sides", "bonus"))
+        if fields != (("1+p/1600+e/300", "6+p/12", "") if family == "missile" else ("1+p/80+e/20", "6+p/100", "e/4")):
+            raise ValueError(f"Area damage calculation changed: {calc}")
+        kind = "spell" if family == "missile" else "ability"
+        database_actions[f"{kind}:{key}"]["action"].update(preview=family, calcEvidence=evidence("calc.csv", calc), diceFields=fields)
+    reward_keys = [tuple(r["rewards"].split(",")) for r in gods.values() if r["rewards"]]
+    reward_charas = selected_rows("charas.csv", {p for p, _ in reward_keys}, snapshot_dir)
+    reward_items = selected_rows("things.csv", {a for _, items in reward_keys for a in items.split("|")}, snapshot_dir)
+    full_gods = {k: row for k, row in gods.items() if row["rewards"]}
+    bestiary = {r["id"]: r for r in csv.DictReader(io.StringIO(read_snapshot("charas.csv", snapshot_dir).decode("utf-8-sig")))
+                if r["chance"].isdigit() and int(r["chance"]) > 0 and r["name"] and not any(marker in r["name"] for marker in "#*")}
+    database = build_database({**bestiary, **characters}, farm["targets"])
+    database.update(build_gear_entries(snapshot_dir, farm["targets"], faith_elements))
+    extra_locations = selected_rows("zones.csv", {"kapul", "aquli", "foxtown", "foxtown_nefu", "mysilia", "derphy", "lumiest",
+                                                   "truce_ground", "noyel", "windrest", "dungeon_plain", "dungeon_forest",
+                                                   "dungeon_ruin", "dungeon_water", "dungeon_factory"}, snapshot_dir)
+    database.update(build_world_entries({**zones, **extra_locations}, gods))
+    database.update(database_actions)
+    for key, god in gods.items():
+        entry = database[f"religion:{key}"]
+        entry["rewardReference"] = None
+        if key not in full_gods:
+            def faith_stat(alias, amount):
+                row = faith_elements[alias]
+                return {"alias": alias, "id": int(row["id"]), "name": row["name"] or alias,
+                        "value": amount, "group": row["category"], "notes": list(filter(None, row["textExtra"].split(",")))}
+            perk_alias = f"featGod_{key}1"
+            bonuses = [faith_stat(a, amount) for a, amount in unpack_elements(god["elements"])]
+            if key == "eyth":
+                entry["worshipAccess"] = "sacredTwilight"
+                entry["faithPreview"] = {
+                    "bonuses": bonuses,
+                    "perk": faith_stat(perk_alias, 1) if perk_alias in faith_elements else None,
+                    "voidFaith": True, "petAt": None, "artifactAt": None,
+                }
+            elif key in {"oblivion", "harmony"}:
+                # ReligionOblivion/ReligionHarmony.CanJoin are both false in the pinned runtime.
+                entry["worshipAccess"] = "notJoinable"
+                entry["nominalBonuses"] = bonuses
+            else:
+                raise ValueError(f"Unhandled no-reward deity: {key}")
+        if god["rewards"]:
+            pet, artifacts = god["rewards"].split(",")
+            c = reward_charas[pet]
+            entry["rewardReference"] = {
+                "apostle": {"id": pet, "description": god["textPet"], "job": c["job"], "level": int(c["LV"])},
+                "artifacts": [{"id": a, "name": reward_items[a]["name"], "category": reward_items[a]["category"]}
+                              for a in artifacts.split("|")],
+            }
+    database.update(build_attribute_entries(gods, snapshot_dir))
+    database.update(build_skill_entries(gods, snapshot_dir))
+    vein = objects["18"]
+    vein_skill, vein_base = vein["reqHarvest"].split(",")
+    if vein_skill != "mining":
+        raise ValueError("Obsidian vein no longer uses Mining")
+    obsidian = materials["55"]
+    database["skill:mining"]["harvestExample"] = {
+        "name": "Obsidian ore vein", "base": int(vein_base), "hardness": int(obsidian["hardness"]),
+        "objectHp": int(vein["hp"]), "hard": "hard" in obsidian["tag"].split(","),
+        "toolHardness": int(materials["2"]["hardness"]),
+    }
+    stump = objects["72"]
+    stump_skill, stump_base = stump["reqHarvest"].split(",")
+    if stump_skill != "lumberjack":
+        raise ValueError("Oak stump no longer uses Lumberjacking")
+    oak = materials["1"]
+    database["skill:lumberjack"]["harvestExample"] = {
+        "name": "Oak stump", "base": int(stump_base), "hardness": int(oak["hardness"]),
+        "objectHp": int(stump["hp"]), "hard": "hard" in oak["tag"].split(","),
+        "toolHardness": int(materials["2"]["hardness"]),
+    }
+    for key, worship in build_worship(full_gods, {**things, **reward_items}, reward_charas, materials, snapshot_dir).items():
+        database[f"religion:{key}"]["worship"] = worship
+    database.update(build_resource_entries(things, farm["targets"], snapshot_dir))
+    atlas, cooking = build_cooking_atlas(all_things, all_categories, records, slots)
+    expand_farm(farm, database, crafting, all_things, records, snapshot_dir)
+    description_rows = {"things.csv": things, "charas.csv": characters, "materials.csv": materials,
+                        "objs.csv": objects, "zones.csv": zones, "religions.csv": gods}
+    for entry in database.values():
+        source = entry["evidence"]
+        row = description_rows.get(source["table"], {}).get(source["key"], {})
+        entry.setdefault("description", row.get("detail") or row.get("textFlavor") or None)
+    if any(related not in database for entry in database.values() for related in entry.get("related", [])):
+        raise ValueError("Database entry points to an unknown related entry")
+    if any(entry.get("farmTarget") and entry["farmTarget"] not in farm["targets"] for entry in database.values()):
+        raise ValueError("Database entry points to an unknown farm target")
+    acquisition = notes["acquisition"]
+    if not {acquisition["target"], acquisition["place"]} <= records.keys():
+        raise ValueError("Unresolved acquisition reference")
+    return {
+        "schemaVersion": 1,
+        "snapshot": {"build": BUILD, "channel": "Stable", "commit": COMMIT, "sha256": HASHES},
+        "records": records,
+        "recipes": {
+            **atlas,
+            "processor:6": {"output": f"thing:{mill['thing']}", "outputQuantity": int(mill["num"]),
+                            "station": "thing:millstone", "processorType": mill["factory"],
+                            "slots": processor_slots, "evidence": evidence("recipes.csv", "6"),
+                            "stationEvidence": evidence("things.csv", "millstone")},
+        },
+        "crafting": crafting,
+        "farm": farm,
+        "database": database,
+        "geneEffects": [
+            {"id": int(row["id"]), "name": row["name"] or alias, "group": row["category"],
+             "aliases": [alias, *filter(None, row["altname"].split(",")), *database.get(route, {}).get("aliases", []),
+                         *([database[route]["name"]] if route in database else [])],
+             "notes": list(filter(None, row["textExtra"].split(","))),
+             "description": row["detail"] or None, "route": route if route in database else None}
+            for alias, row in faith_elements.items()
+            if row["category"] in {"attribute", "skill", "resist", "enchant", "feat", "slot", "ability"}
+            for kind in [{"SPELL": "spell", "ABILITY": "ability"}.get(row["group"], "ability") if row["category"] == "ability" else row["category"]]
+            for route in [f"{kind}:{alias}"]
+        ],
+        "cooking": cooking,
+        "origins": {f"thing:{origin['candidate']}": {"origin": f"thing:{origin['origin']}",
+                                                     "evidence": origin["evidence"]}},
+        "acquisition": {acquisition["target"]: [acquisition]},
+        "unknowns": notes["unknowns"],
+    }
+
+
+def unpack_elements(raw):
+    for token in filter(None, raw.split(",")):
+        key, sep, amount = token.partition("/")
+        yield key, int(amount) if sep else 1
+
+
+def build_attribute_entries(gods, snapshot_dir):
+    raw = read_snapshot("elements.csv", snapshot_dir)
+    rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
+    attributes = {r["alias"]: r for r in rows if r["category"] == "attribute"}
+    notes = json.loads((ROOT / "data/attribute-mechanics.json").read_text(encoding="utf-8"))
+    if attributes.keys() != notes.keys():
+        raise ValueError("Attribute mechanics coverage does not match the pinned rows")
+    icon_aliases = {"STR", "END", "DEX", "PER", "LER", "WIL", "MAG", "CHA", "SPD"}
+    related = {
+        "STR": ["END", "life"], "END": ["STR", "life", "vigor"], "DEX": ["HIT", "PV"],
+        "PER": ["DV"], "LER": ["mana"], "WIL": ["life", "mana", "piety"], "MAG": ["mana"],
+        "life": ["STR", "END", "WIL"], "mana": ["MAG", "WIL", "LER", "antiMagic"],
+        "vigor": ["END"], "DV": ["PER", "evasionPerfect"], "PV": ["DEX", "penetration", "FPV"],
+        "penetration": ["PV"], "PDR": ["EDR", "PV"], "EDR": ["PDR"], "piety": ["WIL"],
+    }
+    entries = {}
+    for alias, row in attributes.items():
+        runtime, *mechanics = notes[alias]
+        deity_links = [f"religion:{key}" for key, god in gods.items()
+                       if alias == "piety" or any(x.split("/")[0] == alias for x in god["elements"].split(","))]
+        category = ("Primary attribute" if "primary" in row["tag"].split(",") else
+                    "Internal NPC stat" if alias == "INT" else "Other stat")
+        entries[f"attribute:{alias}"] = {
+            "kind": "attribute", "category": category, "name": row["name"], "nameJa": row["name_JP"],
+            "description": row["detail"] or None,
+            "aliases": [alias] if alias.casefold() != row["name"].casefold() else [],
+            "icon": f"ele_{alias}" if alias in icon_aliases else None,
+            "mechanics": mechanics, "runtime": runtime,
+            "linkedSkills": sorted({r["name"] for r in rows if r["category"] == "skill"
+                                    and r["aliasParent"] == alias and r["name"]}),
+            "linkedSkillIds": [f"skill:{r['alias']}" for r in sorted(rows, key=lambda x: x["name"].casefold())
+                               if r["category"] == "skill" and r["aliasParent"] == alias],
+            "related": [f"attribute:{a}" for a in related.get(alias, [])] + deity_links,
+            "evidence": evidence("elements.csv", row["id"]),
+        }
+    return entries
+
+
+def build_skill_entries(gods, snapshot_dir):
+    raw = read_snapshot("elements.csv", snapshot_dir)
+    rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
+    names = {r["alias"]: r["name"] for r in rows if r["alias"] and r["name"]}
+    notes = json.loads((ROOT / "data/skill-mechanics.json").read_text(encoding="utf-8"))
+    groups = {"weapon": "Weapon", "combat": "Combat", "general": "General", "craft": "Crafting",
+              "labor": "Labor", "mind": "Mind", "stealth": "Stealth"}
+    entries = {}
+    for row in rows:
+        if row["category"] != "skill":
+            continue
+        alias = row["alias"]
+        parent = f"attribute:{row['aliasParent']}"
+        profile = notes.get(alias, {})
+        milestones = []
+        for line in row["levelBonus"].splitlines():
+            level, label = line.split(",", 1)
+            milestones.append({"level": int(level), "label": names.get(label, label)})
+        gods_for_skill = [f"religion:{key}" for key, god in gods.items()
+                          if any(x.split("/")[0] == alias for x in god["elements"].split(","))]
+        synonyms = {"martial": ["unarmed"], "weaponDagger": ["dagger"], "weaponBlunt": ["blunt weapon"],
+                    "twohand": ["two hand", "two-handed"], "blacksmith": ["blacksmithing"],
+                    "controlmana": ["control mana"], "handicraft": ["handicraft"], "reading": ["reading"]}
+        books = []
+        if alias == "reading":
+            for spell in rows:
+                if "B" not in spell["thing"] or int(spell["chance"] or 0) == 0 or spell["aliasRef"] == "mold":
+                    continue
+                title = spell["name"] or spell["alias"]
+                if spell["aliasRef"] in names:
+                    title = f"{names[spell['aliasRef']]} · {title}"
+                books.append({"id": spell["id"], "title": title, "difficulty": 10 + int(spell["LV"]),
+                              "attribute": spell["aliasParent"] or "MAG"})
+        entries[f"skill:{alias}"] = {
+            "kind": "skill", "category": groups[row["categorySub"]], "name": row["name"],
+            "nameJa": row["name_JP"], "aliases": list(dict.fromkeys([alias, *synonyms.get(alias, [])])),
+            "governingAttribute": parent, "summary": row["detail"], "description": row["detail"] or None, "milestones": milestones,
+            **({"books": sorted(books, key=lambda x: (x["title"].casefold(), x["id"]))} if books else {}),
+            "mechanics": profile.get("mechanics", []), "practice": profile.get("practice"),
+            "runtime": profile.get("runtime"), "links": profile.get("links", []),
+            "related": list(dict.fromkeys([parent, *gods_for_skill, *profile.get("related", [])])),
+            "evidence": evidence("elements.csv", row["id"]),
+        }
+    if not {f"skill:{alias}" for alias in notes} <= entries.keys():
+        raise ValueError("Skill notes refer to missing pinned skill rows")
+    return entries
+
+
+def build_worship(gods, things, characters, materials, snapshot_dir):
+    # The pinned CSV hash also fixes the element display labels and magnitude factors.
+    raw_elements = read_snapshot("elements.csv", snapshot_dir)
+    elements = {r["alias"]: r for r in csv.DictReader(io.StringIO(raw_elements.decode("utf-8-sig")))}
+    calc = selected_rows("calc.csv", {"SpHOT", "SpEarthquake"}, snapshot_dir)
+    hot, quake = calc["SpHOT"], calc["SpEarthquake"]
+    if (quake["num"], quake["sides"], quake["bonus"], elements["SpEarthquake"]["aliasRef"]) != (
+        "1+p/30", "2+e/3", "", "eleImpact"
+    ):
+        raise ValueError("Earth Hammer Earthquake formula changed")
+    conditions = selected_rows("stats.csv", {"51"}, snapshot_dir)
+    if (hot["num"], hot["sides"], hot["bonus"], conditions["51"]["duration"]) != (
+        "1+p/125", "4+p/75", "1+p/100", "p/80+6"
+    ):
+        raise ValueError("Nature’s Embrace formula changed")
+    races = selected_rows("races.csv", {"servant"}, snapshot_dir)
+    jobs = selected_rows("jobs.csv", {"warrior", "archer", "predator", "wizard", "paladin", "gunner", "warmage"}, snapshot_dir)
+    mats = {row["alias"]: row for row in materials.values()}
+    pet_names = {"golden_knight": "Golden Knight", "fairysan": "Cute Fairy", "cat_black": "Black Cat",
+                 "exile": "Exile", "defender": "Defender", "black_angel": "Black Angel", "android": "Android",
+                 "white_vixen": "White Vixen", "fox_maid": "Fox Maid", "militant": "Militant"}
+    physical = {"life": "life", "mana": "mana", "vigor": "vigor", "DV": "DV", "PV": "PV",
+                "PDR": "PDR", "EDR": "EDR", "EP": "evasionPerfect", "INT": "INT", "martial": "martial"}
+    core = ("STR", "END", "DEX", "PER", "LER", "WIL", "MAG", "CHA", "SPD")
+
+    def trait(alias, value):
+        row = elements.get(alias, {})
+        return {"alias": alias, "id": int(row["id"]) if row else None, "name": row.get("name") or alias,
+                "value": value, "type": row.get("type"), "group": row.get("category"), "unit": "", "notes": row.get("textExtra", "").split(",") if row.get("textExtra") else []}
+
+    def traits(raw):
+        return [trait(alias, value) for alias, value in unpack_elements(raw)]
+
+    def action(token):
+        # CharaAbility.Refresh: a missing chance defaults to 100; any third field enables party mode.
+        fields = token.split("/")
+        alias = fields[0]
+        row = elements[alias]
+        element = elements.get(row["aliasRef"], {}) if "domain" in row["tag"].split(",") else {}
+        label = f"{element['name']} {row['name']}" if element.get("name") else row["name"]
+        spell = row["group"] == "SPELL"
+        result = {"alias": alias, "name": label, "aiUse": int(fields[1]) if len(fields) > 1 else 100,
+                "party": len(fields) > 2, "cooldown": int(row["cooldown"] or 0), "spell": spell,
+                "stat": elements.get(row["aliasParent"], {}).get("name"), "statAlias": row["aliasParent"],
+                "baseCost": int(row["cost"].split(",")[0]), "noCostInc": "noCostInc" in row["tag"].split(","),
+                "effect": row["proc"], "detail": row["detail"], "evidence": evidence("elements.csv", row["id"])}
+        if alias == "SpHealHeavy":
+            result["healingInstinctUpgrade"] = action("SpHealCritical")
+        return result
+
+    def attribute(alias, race_base, job_base, personal, level):
+        factor = int(elements.get(alias, {}).get("lvFactor") or 0)
+        def projected(base, high):
+            if not base:
+                return 0
+            n = level - 1 + (level // 2 if high else 0)
+            offset = max(0, level // 3 - 1) if high else 0
+            return int(base * (100 + n * factor // 10) / 100) + offset * factor // 100
+        # Character source modifiers are listed separately and added to this pre-gear profile.
+        lo = projected(race_base, False) + projected(job_base, False) + personal
+        hi = projected(race_base, True) + projected(job_base, True) + personal
+        help_text = {"INT": "Internal NPC behavior stat, separate from Learning and Magic. The game checks it when opening doors and attempting to open locked doors."}
+        return {**trait(alias, personal), "race": race_base, "job": job_base, "min": lo, "max": hi,
+                "help": help_text.get(alias)}
+
+    def artifact_profile(key, artifact_id):
+        artifact = things[artifact_id]
+        if artifact["quality"] != "4" or "godArtifact" not in artifact["tag"].split(","):
+            raise ValueError(f"Not a fixed-stat god artifact: {artifact_id}")
+        mat = mats[artifact["defMat"]]
+        # Religion.OnReforge delegates to the deity's IsFaithElement (EA 23.362.1).
+        def faction(effect):
+            id_ = effect["id"]
+            if artifact_id in {"windbow", "gun_mani"} or id_ in {64, 65, 66, 67, 92}:
+                return False
+            if key == "wind":
+                return effect["type"] != "Resistance" and id_ not in {77, 152, 226}
+            if key == "element":
+                return id_ == 411 or (effect["type"] == "Resistance" and id_ != 959)
+            if key == "trickery":
+                return id_ != 656
+            ids = {"earth": {55, 56, 70, 421, 423, 954}, "healing": {60, 423, 461},
+                   "machine": {105, 427, 466, 664, 957}, "moonshadow": {401, 661, 916},
+                   "strife": {423, 460, 463, 464, 465, 468}}
+            return id_ in ids.get(key, set())
+
+        artifact_traits = traits(artifact["elements"])
+        for effect in artifact_traits:
+            effect["faction"] = faction(effect)
+        return {"id": artifact_id, "name": artifact["name"], "level": int(artifact["LV"]),
+                "category": artifact["category"], "attackType": artifact["attackType"],
+                "range": int(artifact["range"] or 0), "material": mat["name"],
+                "weightGrams": int(artifact["weight"]),
+                "offense": [int(n) for n in artifact["offense"].split(",") if n],
+                "defense": [int(n) for n in artifact["defense"].split(",") if n],
+                "penetration": int(artifact["substats"].split(",")[0] or 0),
+                "description": artifact["detail"],
+                "traits": artifact_traits, "materialTraits": traits(mat["elements"]),
+                "evidence": [evidence("things.csv", artifact_id), evidence("materials.csv", mat["id"])]
+                + ([evidence("calc.csv", "SpEarthquake"), evidence("elements.csv", "9151")]
+                   if artifact_id == "blunt_earth" else [])}
+
+    results = {}
+    for key, god in gods.items():
+        pet_id, artifact_ids = god["rewards"].split(",")
+        pet = characters[pet_id]
+        artifacts = [artifact_profile(key, id_) for id_ in artifact_ids.split("|")]
+        race, job = races[pet["race"]], jobs[pet["job"]]
+        level = int(pet["LV"])
+        personal = dict(unpack_elements(pet["elements"]))
+        stats = [attribute(k, int(race[k]), int(job[k]), personal.get(k, 0), level) for k in core]
+        stats += [attribute(alias, int(race[field]), 0, personal.get(alias, 0), level) for field, alias in physical.items()]
+        perk = trait(f"featGod_{key}1", 1)
+        altar_locations = {"earth": ["Truce Ground", "Palmia"], "healing": ["Truce Ground", "Noyel"],
+                           "machine": ["Truce Ground", "Aquli Teola"], "trickery": ["Mifu Village"],
+                           "moonshadow": ["Nefu Village"], "strife": ["Where Winds Rest", "Aquli Teola"]}
+        altar_maps = {"element": ["truceground.z"], "healing": ["truceground.z", "noyel.z"],
+                      "wind": ["truceground.z"], "machine": ["truceground.z", "aquli.z"],
+                      "trickery": ["foxtown.z"], "moonshadow": ["foxtown_nefu.z"],
+                      "strife": ["windrest.z", "aquli.z"]}
+        fixed_altars = {"machine": "altar_machine", "trickery": "altar_fox", "moonshadow": "altar_fox2", "strife": "altar_strife"}
+        fixed = things.get(fixed_altars.get(key))
+        fixed_material = mats[fixed["defMat"]] if fixed else None
+        results[key] = {
+            "bonuses": traits(god["elements"]), "perk": perk,
+            "petAt": 15, "artifactAt": 30,
+            "altar": {"material": mats[god["idMaterial"]]["name"],
+                      "weight": int(things["altar"]["weight"]) * int(mats[god["idMaterial"]]["weight"]) // 100000,
+                      "locations": altar_locations.get(key, ["Truce Ground"]),
+                      "maps": altar_maps.get(key, []), "source": "https://ylvapedia.wiki/wiki/Elin:Gods",
+                      "fixedVariant": {"name": fixed["name"], "material": fixed_material["name"],
+                                       "evidence": evidence("things.csv", fixed["id"])} if fixed else None},
+            "pet": {"id": pet_id, "name": pet_names[pet_id], "level": level, "race": race["name"],
+                    "job": job["name"], "tactics": pet["tactics"], "attributes": stats,
+                    "traits": traits(pet["elements"]), "abilities": [action(token) for token in pet["actCombat"].split(",") if token],
+                    "raceTraits": traits(race["elements"]), "jobTraits": traits(job["elements"]),
+                    "evidence": [evidence("charas.csv", pet_id), evidence("races.csv", pet["race"]), evidence("jobs.csv", pet["job"])]},
+            "artifacts": artifacts,
+            **({"artifact": artifacts[0]} if len(artifacts) == 1 else {}),
+        }
+    return results
+
+
+def build_action_entries(elements):
+    profiles = {}
+    for alias, row in elements.items():
+        if row["category"] != "ability":
+            continue
+        kind = {"SPELL": "spell", "ABILITY": "ability"}[row["group"]]
+        label = row["name"] or alias
+        variant = elements.get(row["aliasRef"], {})
+        element = variant.get("name") if row["aliasRef"].startswith("ele") else None
+        aliases = [alias, *filter(None, row["altname"].split(","))]
+        if element:
+            aliases.extend(f"{word} {label}" for word in filter(None, variant["altname"].split(",")))
+        title = f"{element} {label}" if element and "domain" in row["tag"].split(",") else label
+        base_cost = row["cost"].split(",")[0]
+        parent = elements.get(row["aliasParent"], {})
+        profiles[f"{kind}:{alias}"] = {
+            "kind": kind, "name": title, "nameJa": row["name_JP"], "aliases": list(dict.fromkeys(aliases)),
+            "category": (row["categorySub"] or "general").title(), "description": row["detail"] or None,
+            "action": {"engineType": row["type"], "element": element, "target": row["target"],
+                       "baseCost": int(base_cost) if base_cost else None, "attribute": parent.get("name"),
+                       "radiusField": row["radius"] or None,
+                       "preview": "arrow" if row["type"] == "ActArrow" and row["proc"] == "Arrow" else None},
+            "related": [f"attribute:{row['aliasParent']}"] if parent.get("category") == "attribute" else [],
+            "evidence": evidence("elements.csv", row["id"]),
+        }
+    return profiles
+
+
+def build_world_entries(zones, gods):
+    towns = {"yowyn", "vernis", "palmia", "kapul", "aquli", "foxtown", "foxtown_nefu", "mysilia", "derphy", "lumiest", "noyel"}
+    types = {**{key: "Town" for key in towns}, "tinkerCamp": "Camp", "vernis_mine": "Named dungeon",
+             "truce_ground": "Landmark", "windrest": "Landmark"}
+    entries = {}
+    for key, row in zones.items():
+        location_type = "Random Nefia type" if row["type"].startswith("Zone_RandomDungeon") else types[key]
+        entries[f"zone:{key}"] = {
+            "name": row["name"], "nameJa": row["name_JP"], "kind": "location",
+            "aliases": ["Nefia"] if location_type == "Random Nefia type" else [],
+            "description": row["detail"] or row["textFlavor"] or None,
+            "locationType": location_type, "biome": row["idBiome"], "baseLevel": int(row["LV"]),
+            "farmTarget": "material:55" if key == "vernis_mine" else None,
+            "related": {
+                "vernis_mine": ["zone:vernis"], "vernis": ["zone:vernis_mine"],
+            }.get(key, []),
+            "evidence": evidence("zones.csv", key),
+        }
+    for key, row in gods.items():
+        entries[f"religion:{key}"] = {
+            "name": row["name"], "nameJa": row["name_JP"], "kind": "god",
+            "description": row["detail"] or None,
+            "aliases": [part for field in ("name2", "name2_JP") for part in row[field].split(",") if part],
+            "offerings": row["cat_offer"].split(",") if row["cat_offer"] else [],
+            "evidence": evidence("religions.csv", key),
+        }
+    return entries
+
+
+def build_gear_entries(snapshot_dir, farm_targets, elements):
+    def rows(table):
+        return csv.DictReader(io.StringIO(read_snapshot(table, snapshot_dir).decode("utf-8-sig")))
+
+    categories = {r["id"]: r for r in rows("categories.csv")}
+    materials = {r["alias"]: r for r in rows("materials.csv")}
+    families = {"melee": "Melee weapon", "ranged": "Ranged weapon", "armor": "Armor", "neck": "Accessory", "finger": "Accessory"}
+    entries = {}
+    for row in rows("things.csv"):
+        category = categories.get(row["category"], {})
+        parent = category.get("_parent")
+        if not row["name"] or parent not in families or "godArtifact" in row["tag"].split(","):
+            continue
+        key = row["id"]
+        entry = f"thing:{key}"
+        skill = elements.get(category["skill"], {})
+        mat = materials[row["defMat"]]
+        entries[entry] = {
+            "name": row["name"], "nameJa": row["name_JP"], "kind": "gear", "aliases": [],
+            "description": row["detail"] or None,
+            "category": category["name"], "family": "Ammunition" if row["category"] == "ammo" else families[parent],
+            "slot": category["slot"] if category["slot"] not in ("", "_void") else None,
+            "skill": skill.get("name"), "related": [f"skill:{skill['alias']}"] if skill.get("category") == "skill" else [],
+            "baseLevel": int(row["LV"]), "farmTarget": entry if entry in farm_targets else None,
+            "gearSource": {"material": mat["name"], "materialEvidence": evidence("materials.csv", mat["id"]),
+                           "weight": int(row["weight"]), "offense": row["offense"] or None,
+                           "defense": row["defense"] or None, "attackType": row["attackType"] or None},
+            "evidence": evidence("things.csv", key), "categoryEvidence": evidence("categories.csv", row["category"]),
+        }
+    return entries
+
+
+def build_database(characters, farm_targets):
+    entries = {}
+    for key, row in characters.items():
+        if key in {"golden_knight", "fairysan", "cat_black"}:
+            continue  # Reward identities are only rendered on opt-in god panels.
+        entry = f"chara:{key}"
+        npc = key in {"fiama", "loytel"}
+        entries[entry] = {
+            "name": row["name"], "nameJa": row["name_JP"], "kind": "npc" if npc else "creature",
+            "aliases": [row["aka"]] if key == "loytel" and row["aka"] else [],
+            "baseLevel": int(row["LV"]), "race": row["race"],
+            "description": row["detail"] or None,
+            "category": row["race"].replace("_", " ").capitalize() if not npc and row["race"] else None,
+            "job": None if npc or row["job"] == "none" else row["job"],
+            "dialogue": row["idText"] if npc else None,
+            "farmTarget": entry if entry in farm_targets else None,
+            "evidence": evidence("charas.csv", key),
+        }
+    return entries
+
+
+def build_resource_entries(things, farm_targets, snapshot_dir):
+    entries = {}
+    materials = {r["id"]: r for r in csv.DictReader(io.StringIO(read_snapshot("materials.csv", snapshot_dir).decode("utf-8-sig")))}
+    plants = [r for r in csv.DictReader(io.StringIO(read_snapshot("objs.csv", snapshot_dir).decode("utf-8-sig")))
+              if r["_growth"] or r["objType"] == "tree"]
+    mat_ids = {r["alias"]: key for key, r in materials.items()}
+
+    def plant_output(row):
+        growth = row["_growth"].split(",")
+        if len(growth) > 3 and growth[3]:
+            return "mushroom" if growth[3] == "#mushroom" else growth[3] if not growth[3].startswith("#") else None
+        if growth[0].startswith("Tree") and row["components"] == "log":
+            return "log"
+        return None
+
+    outputs = {key for row in plants if (key := plant_output(row))}
+    forms = selected_rows("things.csv", {r["thing"] for r in materials.values()} | outputs, snapshot_dir)
+    resources = {**{k: things[k] for k in ("wheat", "rice_plant", "berry", "mushroom", "log", "resin", "ore", "ore_gem", "ingot")}, **forms}
+    for key, row in resources.items():
+        entries[f"thing:{key}"] = {
+            "name": row["name"], "nameJa": row["name_JP"], "kind": "resource", "aliases": [],
+            "evidence": evidence("things.csv", key),
+        }
+    for key, row in materials.items():
+        entry = f"material:{key}"
+        entries[entry] = {
+            "name": row["name"], "nameJa": row["name_JP"], "kind": "material",
+            "category": row["category"], "aliases": [row["alias"], *[a.strip() for a in row["altName"].split(",") if a.strip()]],
+            "hardness": int(row["hardness"]), "tier": int(row["tier"]),
+            "related": [f"thing:{row['thing']}"],
+            "farmTarget": entry if entry in farm_targets else None,
+            "evidence": evidence("materials.csv", key),
+        }
+    for row in plants:
+        key = row["id"]
+        tree = row["_growth"].startswith("Tree") or row["objType"] == "tree"
+        output = plant_output(row)
+        related = [f"thing:{output}"] if output else []
+        if tree and row["defMat"] in mat_ids:
+            related.append(f"material:{mat_ids[row['defMat']]}")
+        entries[f"obj:{key}"] = {
+            "name": row["name"], "nameJa": row["name_JP"], "kind": "plant",
+            "category": "Fungus" if "mushroom" in row["name"] else "Tree" if tree else "Crop" if output else "Other plant",
+            "aliases": [row["alias"]] if row["alias"] else [], "related": related,
+            "harvestField": row["reqHarvest"], "evidence": evidence("objs.csv", key),
+        }
+    for entry_id, entry in tuple(entries.items()):
+        for related in entry.get("related", []):
+            if entries[related]["kind"] == "resource":
+                entries[related].setdefault("related", []).append(entry_id)
+    return entries
+
+
+def build_cooking_atlas(things, categories, records, pizza_slots):
+    def record(key):
+        r = things[key]
+        ref = f"thing:{key}"
+        records.setdefault(ref, {"name": r["name"], "nameJa": r["name_JP"], "category": r["category"],
+                                 "evidence": evidence("things.csv", key)})
+        return ref
+
+    def nutrition(key):
+        fields = dict((part.partition("/")[0], part.partition("/")[2]) for part in things[key]["elements"].split(",") if part)
+        n = fields.get("nutrition", "")
+        if not n.isdigit():
+            return None
+        item = record(key)
+        records[item].update(rawNutrition=int(n), rawMainTraits={k: int(v) for k,v in fields.items()
+            if k in {"STR","END","DEX","PER","LER","WIL","MAG","CHA"} and v.lstrip("-").isdigit()})
+        return item
+
+    def category_child(key, parent):
+        while key:
+            if key == parent:
+                return True
+            key = categories.get(key, {}).get("_parent", "")
+        return False
+
+    # Verified literal/category slots; retain other syntax without promising valid variants.
+    atlas, calculators = {}, {}
+    for key, row in things.items():
+        station = things.get(row["factory"], {})
+        if row["trait"] != "FoodMeal" or not row["components"] or row["components"] == "-" or not row["LV"].isdigit() or station.get("trait", "").split(",")[-1] != "cooking":
+            continue
+        recipe_slots = []
+        for raw in row["components"].split(","):
+            simple = re.fullmatch(r"(\+?)(#?)([^/|@$?#]+)(?:/([1-9][0-9]*))?", raw)
+            if not simple:
+                recipe_slots.append({"raw": raw, "optional": raw.startswith("+"), "quantity": None,
+                                     "match": {"kind": "unresolved", "id": raw}, "documentedCandidates": [], "candidateCoverage": "unknown"})
+                continue
+            opt, cat, token, qty = simple.groups()
+            candidates = []
+            if cat:
+                candidates = [i for i in ("yeast","sugar","cheese","radish","apple") if category_child(things[i]["category"], token)]
+            elif token == "dough":
+                candidates = ["dough_bread"]
+            elif token in things:
+                candidates = [token]
+            # Keep the raw selector and show only a handful of evidenced examples.
+            recipe_slots.append({"raw": raw, "optional": bool(opt), "quantity": int(qty or 1),
+                                 "match": {"kind": "category" if cat else "thing_or_origin", "id": token},
+                                 "documentedCandidates": [record(i) for i in candidates], "candidateCoverage": "partial" if candidates else "unknown"})
+        if key == "734":
+            # Preserve the original pizza links; category examples have the same proven ancestry.
+            for previous, slot in zip(pizza_slots, recipe_slots):
+                slot["documentedCandidates"] = list(dict.fromkeys(previous["documentedCandidates"] + slot["documentedCandidates"]))
+        dish = f"recipe:{key}"
+        atlas[dish] = {"output": record(key), "station": record(row["factory"]), "sourceLevel": int(row["LV"]),
+                       "slots": recipe_slots, "evidence": evidence("things.csv", key)}
+        # Same normal dish branch as the pinned pizza. Do not model arbitrary dishes from flat metadata alone.
+        if key not in {"734", "666", "660"}:
+            continue
+        options = [[ref for ref in slot["documentedCandidates"] if nutrition(ref.split(":",1)[1])] for slot in recipe_slots]
+        extra = [nutrition(i) for i in ("yeast", "sugar", "cheese")] if len(recipe_slots) < 3 and not any(s["match"]["id"] == "seasoning" for s in recipe_slots) else []
+        if any(not opts and not slot["optional"] for opts,slot in zip(options,recipe_slots)):
+            raise ValueError(f"Missing required calculator ingredient: {dish}")
+        calculators[dish] = {"slotOptions": options, "extraSeasoning": extra}
+    return atlas, calculators
+
+
+def expand_farm(farm, database, crafting, things, records, snapshot_dir):
+    targets, methods = farm["targets"], farm["methods"]
+    for key, entry in database.items():
+        if entry["kind"] not in {"gear", "creature", "material", "resource", "plant"}:
+            continue
+        targets.setdefault(key, {field: entry[field] for field in ("name","nameJa","kind","aliases","evidence")})
+        entry["farmTarget"] = key
+        if entry["kind"] == "material":
+            targets[key].update(tier=entry["tier"],hardness=entry["hardness"],form=entry["related"][0])
+        records.setdefault(key, {"name":entry["name"], "nameJa":entry["nameJa"], "evidence":entry["evidence"]})
+        recipe = crafting.get(key.replace("thing:", "recipe:", 1)) if key.startswith("thing:") else None
+        if recipe and key not in {"thing:734"}:
+            methods.setdefault(key, []).append({"kind":"directCraft", "title":"Craft this item", "station":recipe["station"],
+                "inputs":recipe["slots"], "repeatability":"repeatable", "rate":None, "spoiler":False,
+                "details":["This is a direct recipe. Check the station and learning information in Crafting Assistant."],
+                "evidence":recipe["evidence"]})
+    groups = {"ore": [], "gem": []}
+    for row in csv.DictReader(io.StringIO(read_snapshot("materials.csv", snapshot_dir).decode("utf-8-sig"))):
+        for group, pool in groups.items():
+            copies = row["groups"].split(",").count(group) + int(row["category"] == group)
+            if not copies:
+                continue
+            key = f"material:{row['id']}"
+            pool.append({"id":key,"tier":int(row["tier"]),"weight":int(row["chance"])*copies,"copies":copies})
+            targets[key]["veinGroup"] = group
+            targets[key]["name"] = f"{row['name']} {'ore' if group == 'ore' else 'gem'}"
+    farm["veinPools"] = groups
+
+
+def build_farm(things, zones, records, materials, vein, queen):
+    mine = zones["vernis_mine"]
+    weapon = things["weapon_wood"]
+    if (mine["type"], mine["LV"], vein["reqHarvest"], materials["55"]["tier"], weapon["factory"]) != (
+        "Zone_VernisMine", "5", "mining,10", "1", "factory_wood"
+    ):
+        raise ValueError("Pinned farm assumptions changed")
+    proof = lambda *symbols: {"kind": "code-derived", "symbols": list(symbols), "build": BUILD}
+    targets = {}
+    for key in ("55", "107"):
+        row = materials[key]
+        if f"thing:{row['thing']}" not in records:
+            raise ValueError(f"Missing ore form for material {key}")
+        targets[f"material:{key}"] = {
+            "name": f"{row['name']} ore", "nameJa": row["name_JP"], "kind": "material",
+            "aliases": [row["alias"], row["altName"].strip()], "form": f"thing:{row['thing']}",
+            "tier": int(row["tier"]), "hardness": int(row["hardness"]),
+            "evidence": evidence("materials.csv", key),
+        }
+    targets["chara:spider_queen"] = {
+        "name": queen["name"], "nameJa": queen["name_JP"], "kind": "creature", "aliases": [],
+        "baseLevel": int(queen["LV"]), "evidence": evidence("charas.csv", "spider_queen"),
+    }
+    targets["thing:sword"] = {
+        "name": things["sword"]["name"], "nameJa": things["sword"]["name_JP"], "kind": "gear",
+        "aliases": ["sword", "weapon"], "evidence": evidence("things.csv", "sword"),
+    }
+    sword_inputs = []
+    for raw in weapon["components"].split(","):
+        item, _, quantity = raw.removeprefix("+").partition("/")
+        if item not in things:
+            raise ValueError(f"Unresolved gear input: {raw}")
+        sword_inputs.append({"item": f"thing:{item}", "quantity": int(quantity or "1"),
+                             "optional": raw.startswith("+")})
+    methods = {
+        "material:55": [
+            {"kind": "procedural", "title": "Check for natural ore veins in Vernis Mine",
+             "place": "zone:vernis_mine", "vein": "obj:18", "eligibilityB1": "eligible",
+             "harvestability": "unverified", "repeatability": "unknown", "rate": None, "spoiler": False,
+             "details": [
+                 f"Vernis Mine B1 has danger {int(mine['LV']) + 1}; on a procedurally generated floor, a tier-1 roll can select obsidian. Imported maps can skip that pass. This is not a guaranteed vein or an observed find.",
+                 "The tier-1 material can roll below danger 25. From danger 60 the generic route excludes tier 1; that says nothing about fixed placements or other routes.",
+                 f"Obsidian hardness is {materials['55']['hardness']}. The vein has a base harvest row of {vein['reqHarvest'].replace(',', ' ')}; that is not a player skill threshold. The tool, material and effective skill matter."
+             ], "evidence": proof("Zone_VernisMine.DangerLv", "Zone_Dungeon.OnGenerateMap", "Zone.TryGenerateOre", "MATERIAL.GetRandomMaterial", "BaseTaskHarvest.SetTarget"),
+             "references": [evidence("zones.csv", "vernis_mine"), evidence("objs.csv", "18")]},
+            {"kind": "access", "title": "Vernis Mine B1 exit lock (story spoiler)",
+             "place": "zone:vernis_mine", "repeatability": "not applicable", "rate": None, "spoiler": True,
+             "details": ["The B1 exit is locked while the Vernis quest phase is below 7. This is a route warning, not another ore source."],
+             "evidence": proof("Zone_VernisMine.LockExit")},
+        ],
+        "chara:spider_queen": [
+            {"kind": "habitat", "title": "Look in higher-danger Nefia",
+             "repeatability": "unknown", "rate": None, "spoiler": False,
+             "details": [f"The creature row has base level {queen['LV']}. A player guide recommends looking in level-40+ Nefia; that does not establish a minimum spawn level or an encounter rate."],
+             "evidence": {"kind": "community", "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3843152111"}},
+        ],
+        "thing:sword": [
+            {"kind": "craft", "title": "Roll a wooden weapon at the carpenter’s table",
+             "station": f"thing:{weapon['factory']}", "inputs": sword_inputs, "repeatability": "repeatable",
+             "rate": None, "spoiler": False,
+             "details": ["Long sword is one of the outputs of the wooden-weapon recipe. It is not a direct long-sword recipe, a monster drop or a guaranteed result."],
+             "evidence": proof("RecipeCard.Craft — wooden weapon output pool"),
+             "references": [evidence("things.csv", "weapon_wood")]},
+        ],
+    }
+    if not {"zone:vernis_mine", "thing:factory_wood"} <= records.keys():
+        raise ValueError("Unresolved farm station or location")
+    return {"targets": targets, "methods": methods}
+
+
+def slot_accepts(data, recipe_id, slot_index, item_id):
+    """Return True, False, or None when this slice cannot establish eligibility."""
+    if slot_index < 0:
+        raise IndexError("Slot index cannot be negative")
+    slot = data["recipes"][recipe_id]["slots"][slot_index]
+    if item_id is None:
+        return slot["optional"]
+    if "options" in slot:
+        return item_id in slot["options"]
+    if item_id not in data["records"]:
+        return None
+    if slot["match"]["kind"] == "category":
+        return None  # This slice does not include category ancestry.
+    if item_id == f"thing:{slot['match']['id']}" or item_id in slot["documentedCandidates"]:
+        return True
+    if item_id in data["origins"]:
+        return False
+    if data["records"][item_id].get("category") in {"crafter", "processor"}:
+        return False  # Known station records, not ingredient variations.
+    return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--snapshot-dir", type=Path, help="Use these pinned CSVs without network access")
+    parser.add_argument("--output", type=Path, default=ROOT / "data/local/ingredients.json")
+    args = parser.parse_args()
+    try:
+        fixture = build(args.snapshot_dir)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(fixture, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+                               encoding="utf-8")
+    except (OSError, ValueError, KeyError) as exc:
+        parser.exit(1, f"Ingredient build failed: {exc}\n")
+    print(args.output)
+
+
+if __name__ == "__main__":
+    main()

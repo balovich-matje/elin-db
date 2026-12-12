@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Elin Field Guide</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <div class="night-motion" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <div class="frame masthead">
+      <a href="#view=home" class="brand">Elin <span>Field Guide</span></a>
+      <form class="header-search" role="search" aria-label="Database search">
+        <div class="quick-field">
+          <input id="quick-search" type="search" role="combobox" aria-label="Search database" aria-autocomplete="list" aria-expanded="false" aria-controls="quick-results" placeholder="Search the database…" autocomplete="off" disabled>
+          <div id="quick-panel" class="nav-panel" hidden>
+            <div id="quick-results" role="listbox" aria-label="Matching database pages"></div>
+            <p id="quick-status" role="status" class="small"></p>
+          </div>
+        </div>
+        <select id="quick-category" aria-label="Search category" disabled><option value="all">All categories</option></select>
+      </form>
+    </div>
+    <nav class="frame sections" aria-label="Reference sections">
+      <details class="nav-drop"><summary>Tools</summary><div class="nav-panel">
+        <a id="nav-cooking" href="#dish=recipe%3A734">Cooking calculator</a>
+        <a id="nav-crafting" href="#view=crafting">Crafting assistant</a>
+        <a id="nav-farm" href="#view=farm">Farm picker</a>
+        <a id="nav-genes" href="#view=genes">DNA evaluator</a>
+      </div></details>
+      <details class="nav-drop"><summary>Guides</summary><div class="nav-panel" id="guide-menu">
+        <a id="nav-guides" href="#view=guides">All guides</a>
+      </div></details>
+      <a id="nav-patches" href="#view=patches">Patch notes</a>
+    </nav>
+  </header>
+  <div class="frame layout">
+    <aside id="atlas-sidebar" aria-labelledby="atlas-title">
+      <h2 id="atlas-title">Cooking atlas</h2>
+      <label for="search">Find a dish</label>
+      <input id="search" type="search" placeholder="Name or ingredient" autocomplete="off" disabled>
+      <nav aria-label="Dish results" id="results"></nav>
+      <p class="muted small" id="search-status" role="status"></p>
+    </aside>
+    <main id="content" tabindex="-1" aria-busy="true"><p role="status">Loading field guide…</p></main>
+  </div>
+  <footer class="frame">Unofficial Elin reference · Local preview <span class="build" id="build">Loading build…</span></footer>
+</body>
+</html>

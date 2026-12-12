@@ -1,0 +1,68 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {findTargets, visibleMethods, rateText, farmSearchLink} from '../site/farm.mjs';
+
+const data = JSON.parse(readFileSync(new URL('../data/local/ingredients.json', import.meta.url)));
+
+test('dish search can hand off an ore query without exposing spoilers', () => {
+  const link = farmSearchLink(data, ' godbane ');
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(link.slice(1))), {view:'farm', q:'godbane'});
+  assert.equal(farmSearchLink(data, 'exit lock'), null);
+  assert.equal(farmSearchLink(data, ''), null);
+});
+
+test('generic vein selection excludes out-of-range tiers and computes conditional odds',async()=>{
+  const {veinSelection}=await import('../site/farm.mjs');
+  const copper=findTargets(data,'copper ore')[0];
+  assert.equal(copper.id,'material:14');
+  assert.equal(veinSelection(data,copper.id,0).status,'eligible');
+  assert.equal(veinSelection(data,copper.id,0).chance,0.875);
+  assert.ok(Math.abs(veinSelection(data,'material:55',0).chance-0.125/4)<1e-12);
+  assert.equal(veinSelection(data,copper.id,25).chance,0);
+  assert.equal(veinSelection(data,'material:55',60).chance,0);
+  assert.equal(veinSelection(data,'material:107',1000).chance,0);
+  assert.ok(veinSelection(data,'material:18',30).chance>0);
+  assert.equal(veinSelection(data,'material:18',29).chance,0);
+  for (const danger of [0,6,24,25,29,30,59,60,90]) {
+    const tiers=Array(5).fill(0), width=Math.trunc(danger/10)+2, min=danger>=60?2:danger>=25?1:0;
+    for(let a=0;a<width;a++) for(let b=0;b<=a;b++) for(let c=0;c<=b;c++) tiers[Math.min(4,Math.max(min,c))]+=1/(width*(a+1)*(b+1));
+    const tier=data.farm.veinPools.ore.filter(r=>r.tier===1);
+    const obsidian=tier.find(r=>r.id==='material:55');
+    assert.ok(Math.abs(veinSelection(data,obsidian.id,danger).chance-tiers[1]*obsidian.weight/tier.reduce((a,r)=>a+r.weight,0))<1e-12);
+  }
+  assert.ok(visibleMethods(data,'thing:bow_wood',{repeatableOnly:true}).some(m=>m.kind==='directCraft'));
+});
+
+test('ore aliases resolve without conflating obsidian variants or item and vein IDs', () => {
+  const [ore] = findTargets(data, 'godbane');
+  assert.equal(ore.id, 'material:55');
+  assert.equal(ore.form, 'thing:ore');
+  assert.equal(ore.hardness, 60);
+  assert.deepEqual(findTargets(data, 'true obsidian').map(r => r.id), ['material:107']);
+  assert.deepEqual(findTargets(data, '<unknown>'), []);
+  const [source] = visibleMethods(data, ore.id);
+  assert.equal(source.place, 'zone:vernis_mine');
+  assert.equal(source.vein, 'obj:18');
+  assert.equal(source.eligibilityB1, 'eligible');
+  assert.equal(source.harvestability, 'unverified');
+  assert.equal(rateText(source.rate), 'Unknown');
+  assert.equal(rateText(0), '0%');
+});
+
+test('spoiler text does not participate in default results or renderable methods', () => {
+  assert.deepEqual(findTargets(data, 'exit lock'), []);
+  assert.deepEqual(findTargets(data, 'exit lock', {showSpoilers:true}).map(r => r.id), ['material:55']);
+  assert.equal(visibleMethods(data, 'material:55').length, 1);
+  assert.equal(visibleMethods(data, 'material:55', {showSpoilers:true}).length, 2);
+});
+
+test('creature report and gear recipe preserve evidence and method type', () => {
+  assert.equal(visibleMethods(data, findTargets(data, 'spider queen')[0].id)[0].evidence.kind, 'community');
+  const sword = visibleMethods(data, findTargets(data, 'long sword')[0].id)[0];
+  assert.equal(sword.kind, 'craft');
+  assert.equal(sword.station, 'thing:factory_wood');
+  assert.deepEqual(sword.inputs, [{item:'thing:log', quantity:2, optional:false}, {item:'thing:string', quantity:1, optional:false}, {item:'thing:stick', quantity:2, optional:false}, {item:'thing:rune', quantity:1, optional:true}]);
+  assert.equal(sword.repeatability, 'repeatable');
+  assert.equal(visibleMethods(data, 'material:107').length, 0);
+});
