@@ -34,6 +34,20 @@ test('generic vein selection excludes out-of-range tiers and computes conditiona
   assert.ok(visibleMethods(data,'thing:bow_wood',{repeatableOnly:true}).some(m=>m.kind==='directCraft'));
 });
 
+test('processor acquisitions preserve alternate grains, output quantity, and generic ore form', () => {
+  const [dough]=visibleMethods(data,'thing:dough_bread',{repeatableOnly:true});
+  assert.equal(dough?.kind,'processor');
+  assert.equal(dough.station,'thing:millstone');
+  assert.equal(dough.outputQuantity,1);
+  assert.deepEqual(dough.inputs.map(slot=>slot.options),[['thing:wheat','thing:rice_plant'],['thing:yeast']]);
+  const [ingot]=visibleMethods(data,'thing:ingot',{repeatableOnly:true});
+  assert.equal(ingot.station,'thing:smelter');
+  assert.deepEqual(ingot.inputs[0].options,['thing:ore']);
+  assert.equal(ingot.rate,null);
+  assert.ok(findTargets(data,'smelter bread').length===0);
+  assert.ok(findTargets(data,'millstone bread').some(x=>x.id==='thing:dough_bread'));
+});
+
 test('ore aliases resolve without conflating obsidian variants or item and vein IDs', () => {
   const [ore] = findTargets(data, 'godbane');
   assert.equal(ore.id, 'material:55');

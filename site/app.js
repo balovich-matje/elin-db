@@ -413,21 +413,24 @@ function farmDetail(target) {
         ["Earliest eligible danger",r.firstEligible??"Not in the generic roll"]]),
         el("p","This applies only to procedural maps that run the generic vein pass. It does not rule out fixed placements or other sources.",{class:"small"})];
     },["The ore/gem branch is already chosen. Roll three nested uniform integers starting from floor(danger/10)+2. Clamp the final tier to at most 4 and at least 0, 1 from danger 25, or 2 from danger 60. Then select using the pinned material weights within that group and tier."]));
-  const methodNames = { directCraft:"Direct recipe", procedural: "Procedural vein", access: "Access warning", habitat: "Habitat report", craft: "Crafting outcome" };
+  const methodNames = { processor:"Processor recipe", directCraft:"Direct recipe", procedural: "Procedural vein", access: "Access warning", habitat: "Habitat report", craft: "Crafting outcome" };
   for (const method of methods) {
     const card = el("section", null, { class: "farm-method" });
     card.append(el("p", methodNames[method.kind], { class: "eyebrow" }), el("h3", method.title));
-    if (method.kind !== "access") {
+    if (method.kind === "processor") {
+      card.append(el("p", `Output per recipe: ${method.outputQuantity} × ${target.name}`, {class:"small"}));
+    } else if (method.kind !== "access") {
       card.append(el("p", `Repeatability: ${method.repeatability} · Acquisition rate: ${rateText(method.rate)}`, { class: "small" }));
     }
     for (const text of method.details) card.append(el("p", text));
     if (method.inputs) {
       const inputs = el("ul");
-      for (const slot of method.inputs) inputs.append(el("li", `${slot.quantity} × ${name(slot.item)}${slot.optional ? " — optional" : ""}`));
+      for (const slot of method.inputs) inputs.append(el("li", `${slot.quantity} × ${slot.options ? slot.options.map(name).join(" or ") : slot.item ? name(slot.item) : slot.category}${slot.optional ? " — optional" : ""}`));
       card.append(inputs);
     }
     if (method.kind === "directCraft") card.append(evidence(method.evidence,"Pinned recipe row"),el("span"," · "),
       link("Open in Crafting Assistant →",`#${new URLSearchParams({view:"crafting",q:target.id.split(":").at(-1),recipe:target.id.replace("thing:","recipe:")})}`));
+    else if (method.kind === "processor") card.append(evidence(method.evidence,"Pinned processor row"),el("span"," · "));
     else if (method.evidence.kind === "community") card.append(evidence(method.evidence, "Community report on Steam"));
     else card.append(el("p", `Code-derived, not playtested: ${method.evidence.symbols.join("; ")}`, { class: "small" }));
     for (const ref of method.references ?? []) card.append(evidence(ref, `${ref.table} · ${ref.key}`), el("span", " "));

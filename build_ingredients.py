@@ -63,12 +63,12 @@ def build(snapshot_dir=None):
     notes = json.loads((ROOT / "data/ingredient-evidence.json").read_text(encoding="utf-8"))
     things = selected_rows("things.csv", {
         "734", "dough", "dough_bread", "wheat", "rice_plant", "yeast", "oven",
-        "millstone", "vegi", "meat", "nuts", "sugar",
+        "millstone", "smelter", "vegi", "meat", "nuts", "sugar",
         "bed", "factory_wood", "workbench", "bonfire", "log", "dye", "resin", "plank", "rock",
         "ore", "sword", "weapon_wood", "string", "stick", "rune",
         "dagger", "helm", "shield", "shield_wood", "berry", "mushroom", "ingot", "ore_gem", "blunt_earth", "scythe_kumi", "luckydagger", "altar", "altar_machine", "altar_fox", "altar_fox2", "altar_strife",
     }, snapshot_dir)
-    mills = selected_rows("recipes.csv", {"6"}, snapshot_dir)
+    processor_rows = selected_rows("recipes.csv", {"6", "18"}, snapshot_dir)
     zones = selected_rows("zones.csv", {"yowyn", "vernis", "vernis_mine", "tinkerCamp", "palmia", "dungeon", "startSite"}, snapshot_dir)
     categories = selected_rows("categories.csv", {"_seasoning", "seasoning", "bed", "meal_bread", "crafter",
                                                        "sword", "dagger", "head", "shield"}, snapshot_dir)
@@ -77,7 +77,7 @@ def build(snapshot_dir=None):
     ):
         raise ValueError("Pinned pizza seasoning relationship changed")
     pizza = things["734"]
-    mill = mills["6"]
+    mill = processor_rows["6"]
     origin = notes["origin"]
     anchor = origin["match"]
     candidate = things[origin["candidate"]]
@@ -101,15 +101,23 @@ def build(snapshot_dir=None):
                       "match": {"kind": kind, "id": key}, "documentedCandidates": candidates,
                       "candidateCoverage": "partial" if candidates else "unknown"})
 
-    processor_slots = []
-    for raw in (mill["ing1"], mill["ing2"], mill["ing3"]):
-        if not raw:
-            continue
-        ids = raw.split(",")
-        if not set(ids) <= things.keys():
-            raise ValueError(f"Unresolved processor slot: {raw}")
-        processor_slots.append({"raw": raw, "optional": False, "quantity": 1,
-                                "options": [f"thing:{key}" for key in ids]})
+    processors = {}
+    for key, station in (("6", "millstone"), ("18", "smelter")):
+        row = processor_rows[key]
+        if row["thing"] not in things or things[station]["trait"].split(",")[0] != row["factory"]:
+            raise ValueError(f"Unresolved processor output or station: {key}")
+        inputs = []
+        for raw in (row["ing1"], row["ing2"], row["ing3"]):
+            if not raw:
+                continue
+            ids = raw.split(",")
+            if not set(ids) <= things.keys():
+                raise ValueError(f"Unresolved processor slot: {raw}")
+            inputs.append({"raw": raw, "optional": False, "quantity": 1,
+                           "options": [f"thing:{item}" for item in ids]})
+        processors[f"processor:{key}"] = {"output": f"thing:{row['thing']}", "outputQuantity": int(row["num"]),
+            "station": f"thing:{station}", "processorType": row["factory"], "slots": inputs,
+            "evidence": evidence("recipes.csv", key), "stationEvidence": evidence("things.csv", station)}
 
     records = {f"thing:{key}": {"name": row["name"], "nameJa": row["name_JP"],
                                "category": row["category"], "evidence": evidence("things.csv", key)}
@@ -309,6 +317,17 @@ def build(snapshot_dir=None):
     database.update(build_resource_entries(things, farm["targets"], snapshot_dir))
     atlas, cooking = build_cooking_atlas(all_things, all_categories, records, slots)
     expand_farm(farm, database, crafting, all_things, records, snapshot_dir)
+    for processor in processors.values():
+        output = processor["output"]
+        target = records[output]
+        farm["targets"].setdefault(output, {"name": target["name"], "nameJa": target["nameJa"],
+                                           "kind": "resource", "aliases": [], "evidence": target["evidence"]})
+        farm["methods"].setdefault(output, []).append({"kind": "processor", "title": "Process at the " + records[processor["station"]]["name"],
+            "station": processor["station"], "inputs": processor["slots"], "outputQuantity": processor["outputQuantity"],
+            "repeatability": "repeatable", "rate": None, "spoiler": False, "evidence": processor["evidence"],
+            "details": ["Ore and ingot are item forms. This row does not establish a source for any particular ore material."]
+                       if processor["processorType"] == "Smelter" else [],
+            "references": [processor["stationEvidence"]]})
     description_rows = {"things.csv": things, "charas.csv": characters, "materials.csv": materials,
                         "objs.csv": objects, "zones.csv": zones, "religions.csv": gods}
     for entry in database.values():
@@ -326,13 +345,7 @@ def build(snapshot_dir=None):
         "schemaVersion": 1,
         "snapshot": {"build": BUILD, "channel": "Stable", "commit": COMMIT, "sha256": HASHES},
         "records": records,
-        "recipes": {
-            **atlas,
-            "processor:6": {"output": f"thing:{mill['thing']}", "outputQuantity": int(mill["num"]),
-                            "station": "thing:millstone", "processorType": mill["factory"],
-                            "slots": processor_slots, "evidence": evidence("recipes.csv", "6"),
-                            "stationEvidence": evidence("things.csv", "millstone")},
-        },
+        "recipes": {**atlas, **processors},
         "crafting": crafting,
         "farm": farm,
         "database": database,
