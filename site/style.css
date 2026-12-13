@@ -196,7 +196,10 @@ summary { cursor:pointer; padding-block:.65rem; min-height:44px; }
 .db-table th { background:var(--panel); }
 .db-table th button { background:none; border:0; text-align:left; padding-inline:0; font-size:.9rem; }
 .db-table td:not(:first-child) { color:var(--muted); font-size:.88rem; }
-.db-table td a { display:inline-flex; min-height:44px; align-items:center; }
+.db-table td a { display:inline-flex; max-width:100%; min-height:44px; align-items:center; gap:.45rem; }
+.catalog-sprite { width:clamp(22px,6vw,36px); height:36px; object-fit:contain; flex:none; image-rendering:pixelated; }
+.attribute-heading .god-icon { object-fit:contain; image-rendering:pixelated; }
+.attribute-heading img[src*="catalog_objs_C_"] { width:64px; height:64px; }
 .directory-title { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:.55rem 1.5rem; border-bottom:1px solid var(--line); padding-bottom:1.05rem; }
 .directory-title p { margin-block:.25rem .4rem; }
 .directory-shortcuts { display:flex; flex-wrap:wrap; gap:var(--control-gap); }

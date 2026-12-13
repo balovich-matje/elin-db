@@ -1554,6 +1554,8 @@ function renderDatabase(route) {
       icon.addEventListener("error", () => icon.remove(), {once:true});
       heading.classList.add("attribute-heading");
       heading.prepend(icon);
+    } else if(entry) {
+      heading.classList.add("attribute-heading");heading.prepend(directoryIcon(entry.kind));
     }
     page.append(heading);
     if (entry) {
@@ -1895,7 +1897,12 @@ function renderDatabase(route) {
     body.replaceChildren(...entries.slice(offset,offset+pageSize).map(entry => {
       const row = el("tr");
       const name = el("td");
-      name.append(link(entry.name, databaseLink(entry.id, kind, query, group, sort, direction)));
+      const titleLink=link(entry.name, databaseLink(entry.id, kind, query, group, sort, direction));
+      if(entry.icon) {
+        const sprite=el("img",null,{class:"catalog-sprite",src:`icons/${entry.icon}.png`,alt:"",loading:"lazy",decoding:"async"});
+        sprite.addEventListener("error",()=>sprite.remove(),{once:true});titleLink.prepend(sprite);
+      }
+      name.append(titleLink);
       row.append(name, el("td", databaseCategories[entry.kind]), el("td", subgroup(entry)));
       return row;
     }));

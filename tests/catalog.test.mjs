@@ -13,6 +13,7 @@ test('additional source families keep their own IDs, labels, and valid links',()
   assert.equal(db['zone:startVillage'],undefined);
   assert.equal(db['chara:test_chicken'],undefined);
   assert.ok(db['chara:nola']);
+  assert.ok(!db['chara:bat'].identityLinks.includes('job:none'));
   assert.ok(db['chara:loytel'].identityLinks.includes('job:gunner'));
   for(const entry of Object.values(db)) for(const id of entry.identityLinks??[]) assert.ok(db[id],id);
 });

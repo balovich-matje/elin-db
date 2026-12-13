@@ -42,3 +42,11 @@ class LocalSiteTest(unittest.TestCase):
                 with Image.open(out / "icons" / (key + ".png")) as image:
                     self.assertIsNotNone(image.getbbox(), key)
             self.assertFalse((out / "objs_S.png").exists())
+            if os.environ.get("ELIN_SNAPSHOT_DIR"):
+                for ref, atlas_name, cell, tile in [('chara:bat','objs_C',128,1710), ('thing:wheat','objs_S',32,3410), ('thing:bed','objs',64,1604)]:
+                    self.assertTrue(bundle['database'][ref].get('icon'),ref)
+                    path = out / 'icons' / (bundle['database'][ref]['icon']+'.png')
+                    with Image.open(path) as image, Image.open(GAME / 'Package/_Elona/Texture' / (atlas_name+'.png')) as sheet:
+                        x,y=tile%100*cell,tile//100*cell
+                        source=sheet.crop((x,y,x+cell,y+cell)).convert('RGBA')
+                        self.assertEqual(image.tobytes(),source.crop(source.getbbox()).tobytes())

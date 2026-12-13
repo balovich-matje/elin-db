@@ -66,7 +66,7 @@ def add_references(db, tables, evidence):
     for row in tables['charas.csv']:
         entry = db.get('chara:'+row['id'])
         if entry:
-            entry['identityLinks'] = [ref for ref in ('race:'+row['race'],'job:'+row['job']) if ref in db]
+            entry['identityLinks'] = [ref for ref in ('race:'+row['race'],'job:'+row['job']) if ref in db and ref not in {'job:none','race:none'}]
 
 
 def omit_item(row):

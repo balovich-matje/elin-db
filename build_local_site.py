@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+import os
 
 ROOT = Path(__file__).resolve().parent
 TILES = {"734": 3722, "dough_bread": 3411, "wheat": 3410, "rice_plant": 3425, "yeast": 3416}
@@ -47,7 +48,12 @@ def stage(game, out):
     for key, icon in icons.items():
         icon.save(out / "icons" / (key + ".png"))
     stage_frontend(out)
-    shutil.copyfile(fixture_path, out / "ingredients.json")
+    if snapshot_dir := os.environ.get("ELIN_SNAPSHOT_DIR"):
+        from local_sprites import stage_catalog
+        stage_catalog(game, out, fixture, Path(snapshot_dir))
+        (out / "ingredients.json").write_text(json.dumps(fixture,ensure_ascii=False),encoding="utf-8")
+    else:
+        shutil.copyfile(fixture_path, out / "ingredients.json")
 
 
 def stage_frontend(out):
