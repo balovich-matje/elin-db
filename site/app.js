@@ -6,6 +6,7 @@ import { findTargets, visibleMethods, rateText, farmSearchLink, veinSelection } 
 
 import {listGuides, guideSections} from "./guides.mjs";
 
+import {conditionPreview} from "./condition.mjs";
 import {categories as databaseCategories, findEntries, rankedEntries, sortEntries, subgroup, getEntry, databaseLink} from "./database.mjs";
 
 import {faithAt, breakpoints, MAX_PREVIEW_PIETY, groupedBonuses, apostleAction, aiUseExplanation, earthquakeProc, earthquakeDamage} from "./gods.mjs";
@@ -1573,6 +1574,17 @@ function renderDatabase(route) {
         const source = el("section",null,{class:"game-description", "aria-label":"In-game description"});
         source.append(el("p", "In-game description", {class:"eyebrow"}), el("p",entry.description));
         page.append(source);
+      }
+      if(entry.condition) {
+        const c=entry.condition, speed=c.alias==="ConBuffStats";
+        const adjusted=["ConWeakness","ConBane"].includes(c.alias);
+        if(conditionPreview(c,100,"SpSpeedUp")) {
+          const fields={power:[adjusted?"Adjusted power after target modifiers":"Effect power",100,1,10000]};
+          if(speed) fields.variant=["Effect",[["SpSpeedUp","Speed"],["SpSpeedDown","Slow"]]];
+          page.append(mechanicsPanel("Fresh effect duration","Assumes a successful application. Does not predict resistance or refresh an existing effect.",fields,
+            ({power,variant})=>[resultFacts([["Turns",conditionPreview(c,power,variant).duration]])],
+            [`Base turns: ${c.duration}, with integer division. p = the entered power.`,speed?"Only Slow caps the base at 999. Both then halve the result, rounding down.":c.durationMax==="999"?"Maximum 999 turns.":"No duration cap in the source row."]));
+        } else if(c.duration) page.append(resultFacts([["Source duration expression",c.duration]]),el("p","Special application rules have not been verified.",{class:"small muted"}));
       }
       if(entry.process) {
         const p=entry.process;

@@ -52,7 +52,7 @@ def stage(game, out):
 
 def stage_frontend(out):
     out.mkdir(parents=True, exist_ok=True)
-    for file in ("index.html", "app.js", "cooking.mjs", "crafting.mjs", "farm.mjs", "guides.mjs", "database.mjs", "gods.mjs", "weapons.mjs", "mechanics.mjs", "genes.mjs", "gene-ocr.mjs", "night-chart.svg", "favicon.svg", "style.css"):
+    for file in ("index.html", "app.js", "condition.mjs", "cooking.mjs", "crafting.mjs", "farm.mjs", "guides.mjs", "database.mjs", "gods.mjs", "weapons.mjs", "mechanics.mjs", "genes.mjs", "gene-ocr.mjs", "night-chart.svg", "favicon.svg", "style.css"):
         shutil.copyfile(ROOT / "site" / file, out / file)
     vendor = out / "ocr"
     vendor.mkdir(exist_ok=True)

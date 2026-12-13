@@ -41,7 +41,7 @@ def add_references(db, tables, evidence):
             elif table == 'stats.csv':
                 ref = f'status:{key}'
                 entry.update(kind='status',category=row['group'] or 'Other conditions', aliases=[row['alias']],
-                             condition={k:row[k] for k in ('duration','durationMax','defenseAttb','resistance')})
+                             condition={k:row[k] for k in ('alias','duration','durationMax','defenseAttb','resistance')})
             elif table == 'zones.csv':
                 ref = f'zone:{key}'
                 entry.update(kind='location',locationType='Other locations',biome=row['idBiome'],

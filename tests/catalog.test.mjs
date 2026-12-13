@@ -32,6 +32,13 @@ test('process index distinguishes fixed yields from conditional operations',()=>
     if(p.output)assert.ok(db[p.output]);
   }
 });
+test('live status wiring resolves actual pinned aliases and caps',async()=>{
+  const {conditionPreview}=await import('../site/condition.mjs');
+  const statuses=Object.values(db).filter(e=>e.condition && conditionPreview(e.condition,100));
+  assert.equal(statuses.length,4);
+  assert.equal(conditionPreview(db['status:34'].condition,10000,'SpSpeedDown').duration,499);
+  assert.equal(conditionPreview(db['status:42'].condition,100).duration,35);
+});
 test('item pages use pinned families, recipes and reverse uses',()=>{
   assert.equal(db['thing:bed']?.kind,'furniture');
   assert.equal(db['thing:734'].kind,'food');
