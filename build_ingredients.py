@@ -1030,13 +1030,49 @@ def slot_accepts(data, recipe_id, slot_index, item_id):
     return None
 
 
+def coverage_report(fixture, snapshot_dir):
+    if fixture["snapshot"]["sha256"] != HASHES:
+        raise ValueError("Coverage cannot compare different snapshots")
+    pages = {}
+    for key, entry in fixture["database"].items():
+        source = entry["evidence"]
+        pair = (source["table"], str(source["key"]))
+        if pair in pages:
+            raise ValueError(f"Duplicate page source: {pair}")
+        pages[pair] = key
+    tables = {}
+    for table in sorted(HASHES):
+        records = tables[table] = []
+        raw = read_snapshot(table, snapshot_dir)
+        for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
+            record = {"id": row["id"], "state": "missing"}
+            page = pages.pop((table, row["id"]), None)
+            if page:
+                record.update(state="published", page=page)
+            elif table in {"categories.csv", "calc.csv"}:
+                record.update(state="excluded", reason="Supporting lookup table, not a standalone entity")
+            elif "name" in row and not row["name"]:
+                record.update(state="excluded", reason="No English display name")
+            elif "godArtifact" in row.get("tag", "").split(","):
+                record.update(state="excluded", reason="Reward spoiler; not exposed in ordinary search")
+            records.append(record)
+    if pages:
+        raise ValueError(f"Unknown page sources: {list(pages)[:5]}")
+    return {"build": BUILD, "commit": COMMIT, "tables": tables}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot-dir", type=Path, help="Use these pinned CSVs without network access")
+    parser.add_argument("--coverage", type=Path, help="Write the per-ID catalog audit to a local JSON file")
     parser.add_argument("--output", type=Path, default=ROOT / "data/local/ingredients.json")
     args = parser.parse_args()
     try:
         fixture = build(args.snapshot_dir)
+        if args.coverage:
+            report = coverage_report(fixture, args.snapshot_dir)
+            args.coverage.parent.mkdir(parents=True, exist_ok=True)
+            args.coverage.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(fixture, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
                                encoding="utf-8")
