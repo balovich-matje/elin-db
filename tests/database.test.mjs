@@ -175,7 +175,7 @@ test('indexes all Stable attribute rows, distinguishing primary and internal sta
 });
 
 test('searches and filters the Stable slice by names, aliases, and item classes', () => {
-  assert.equal(findEntries(data, '', 'gear').length, 241);
+  assert.equal(findEntries(data, '', 'gear').length, 240);
   for(const [id,family,slot] of [['bow','Ranged weapon',null],['arrow','Ammunition',null],['ring_speed','Accessory','finger'],['shield','Armor','hand']]) {
     const e=getEntry(data,`thing:${id}`);
     assert.deepEqual([e.family,e.slot],[family,slot]);

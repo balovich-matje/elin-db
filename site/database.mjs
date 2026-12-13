@@ -1,4 +1,4 @@
-export const categories = {all: "All entries", attribute: "Attributes & stats", skill: "Skills", spell: "Spells", ability: "Abilities", gear: "Gear", creature: "Creatures", npc: "Unique NPCs", location: "Locations", god: "Gods", plant: "Plants & fungi", material: "Materials", resource: "Loose resources"};
+export const categories = {all: "All entries", attribute: "Attributes & stats", skill: "Skills", spell: "Spells", ability: "Abilities", gear: "Gear", creature: "Creatures", npc: "Unique NPCs", location: "Locations", god: "Gods", plant: "Plants & fungi", material: "Materials", resource: "Loose resources", food:"Food & drink", fish:"Fish", seed:"Seeds", furniture:"Furniture", building:"Construction", station:"Stations", tool:"Tools", book:"Books & scrolls", item:"Other items"};
 
 const nameOrder = (a,b) => a.name.localeCompare(b.name, 'en');
 const subgroup = entry => entry.category || entry.locationType || entry.family || 'General';

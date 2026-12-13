@@ -9,6 +9,8 @@ import re
 from pathlib import Path
 import urllib.request
 
+from catalog import add_items, omit_item
+
 ROOT = Path(__file__).resolve().parent
 COMMIT = "b2305e8f01a6c4c9b2a1d3a263f66fd6e0e20d55"
 BUILD = "EA 23.362 Patch 1"
@@ -372,6 +374,7 @@ def build(snapshot_dir=None):
             "details": ["Ore and ingot are item forms. This row does not establish a source for any particular ore material."]
                        if processor["processorType"] == "Smelter" else [],
             "references": [processor["stationEvidence"]]})
+    add_items(database, all_things, all_categories, crafting, atlas, station_sites, farm, evidence)
     description_rows = {"things.csv": things, "charas.csv": characters, "materials.csv": materials,
                         "objs.csv": objects, "zones.csv": zones, "religions.csv": gods}
     for entry in database.values():
@@ -716,7 +719,7 @@ def build_gear_entries(snapshot_dir, farm_targets, elements):
     for row in rows("things.csv"):
         category = categories.get(row["category"], {})
         parent = category.get("_parent")
-        if not row["name"] or parent not in families or "godArtifact" in row["tag"].split(","):
+        if omit_item(row) or parent not in families:
             continue
         key = row["id"]
         entry = f"thing:{key}"
@@ -1051,6 +1054,8 @@ def coverage_report(fixture, snapshot_dir):
                 record.update(state="published", page=page)
             elif table in {"categories.csv", "calc.csv"}:
                 record.update(state="excluded", reason="Supporting lookup table, not a standalone entity")
+            elif table == "things.csv" and omit_item(row):
+                record.update(state="excluded", reason=omit_item(row))
             elif "name" in row and not row["name"]:
                 record.update(state="excluded", reason="No English display name")
             elif "godArtifact" in row.get("tag", "").split(","):

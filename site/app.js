@@ -1047,6 +1047,11 @@ function initHeader() {
 }
 
 const directoryPaths = {
+  furniture:"M5 11V5h14v6M3 10v8h18v-8h-4v4H7v-4zM6 18v3m12-3v3", building:"M3 21V10l9-7 9 7v11H3zm6 0v-8h6v8",
+  tool:"M4 20l10-10m-3-5 4-3 7 7-3 4zM3 19l2 2", station:"M2 8h20v4H2zM5 12v9m14-9v9M5 17h14M7 8V4h10v4",
+  food:"M3 12h18c-1 6-4 8-9 8s-8-2-9-8zM7 8c3-2-2-3 1-5m4 5c3-2-2-3 1-5m4 5c3-2-2-3 1-5", fish:"M3 12q7-11 14-2l5-3v10l-5-3q-7 9-14-2zM8 11v1",
+  book:"M5 20V5q0-2 2-2h12v15H7q-4 0-2 3h14M9 7h6", seed:"M12 21V9m0 4Q1 13 3 4q9-1 9 9zm0 3q0-9 9-9 1 9-9 9z",
+  item:"M4 8h16l1 13H3zM8 8V6a4 4 0 0 1 8 0v2",
   attribute:"M3 19h18M5 19v-5h3v5m3 0V9h3v10m3 0V5h3v14", skill:"M4 20l5-5m2-2 7-7m-6-2 3 3m1-4 5 5m-8 9 4 4M3 5l2-2 6 6-2 2z",
   spell:"M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4zM19 3v4m-2-2h4", ability:"M13 2 4 14h7l-1 8 10-12h-7z",
   gear:"M3 21l4-4m-2-2 4 4m-3-3L17 5l4-2-2 4L8 18M2 7l5-5 4 4-5 5zM8 9l2 2m4 4 6 6 1-1-6-6", creature:"M8 13c-2 2-4 5-1 7 2 1 4-1 5-1s3 2 5 1c3-2 1-5-1-7-2-2-6-2-8 0zM5 10c-2 0-3-4-1-5s4 4 1 5zm5-2C8 8 7 3 9 3s3 5 1 5zm4 0c-2 0-1-5 1-5s1 5-1 5zm5 2c-3-1-1-6 1-5s1 5-1 5z",
@@ -1566,6 +1571,20 @@ function renderDatabase(route) {
         source.append(el("p", "In-game description", {class:"eyebrow"}), el("p",entry.description));
         page.append(source);
       }
+      if(entry.baseWeight!=null) page.append(resultFacts([["Base weight",`${entry.baseWeight/1000} s`]]));
+      const links=el("div",null,{class:"catalog-links"});
+      if(entry.craftRecipe) links.append(link("Crafting recipe →",`#${new URLSearchParams({view:"crafting",recipe:entry.craftRecipe,q:entry.name})}`));
+      if(entry.dishRecipe) links.append(link("Cooking tree →",recipeLink(entry.dishRecipe)));
+      if(links.childElementCount) page.append(links);
+      for(const [label,ids] of [["Fixed-map placements",entry.craftSites],["Used in recipes",entry.usedBy]]) {
+        if(!ids?.length) continue;
+        const list=el("ul",null,{class:"catalog-uses"});
+        for(const ref of ids) {
+          const item=el("li"), target=getEntry(data,ref);
+          item.append(link(target.name,databaseLink(ref,target.kind)));list.append(item);
+        }
+        page.append(el("h2",`${label} (${ids.length})`),list);
+      }
       if (entry.kind === "attribute") {
         page.append(el("h2", "What it changes"), ...entry.mechanics.map(text => el("p", text)));
         const calculator = advancedMechanics(entry);
@@ -1804,13 +1823,26 @@ function renderDatabase(route) {
     return {key,title,th,button};
   });
   const title = el("h1", null, {tabindex:"-1"});
-  function update() {
+  const pager=el("div",null,{class:"catalog-links"});
+  let offset=0;
+  const pageSize=80;
+  function update(keepPage=false) {
+    if(keepPage!==true) offset=0;
     const kind = filter.value;
     const query = search.value.trim();
     const group = sub.value;
     const entries = sortEntries(findEntries(data, query, kind).filter(entry => !group || subgroup(entry) === group), sort, direction);
     title.textContent = kind === "all" ? "Database" : databaseCategories[kind];
-    body.replaceChildren(...entries.map(entry => {
+    pager.replaceChildren();
+    if(entries.length>pageSize) {
+      for(const [label,delta] of [["← Previous",-pageSize],["Next →",pageSize]]) {
+        const button=el("button",label,{type:"button"});
+        button.disabled=offset+delta<0 || offset+delta>=entries.length;
+        button.addEventListener("click",()=>{offset+=delta;update(true);status.focus({preventScroll:true});});
+        pager.append(button);
+      }
+    }
+    body.replaceChildren(...entries.slice(offset,offset+pageSize).map(entry => {
       const row = el("tr");
       const name = el("td");
       name.append(link(entry.name, databaseLink(entry.id, kind, query, group, sort, direction)));
@@ -1822,7 +1854,8 @@ function renderDatabase(route) {
       if (sort === key) th.setAttribute("aria-sort", direction === 1 ? "ascending" : "descending");
       else th.removeAttribute("aria-sort");
     }
-    status.textContent = entries.length ? `${entries.length} ${entries.length === 1 ? "entry" : "entries"}` : "No matching entries.";
+    status.tabIndex=-1;
+    status.textContent = entries.length>pageSize ? `${offset+1}–${Math.min(offset+pageSize,entries.length)} of ${entries.length} entries` : entries.length ? `${entries.length} ${entries.length === 1 ? "entry" : "entries"}` : "No matching entries.";
   }
   search.addEventListener("input", update);
   filter.addEventListener("change", () => { syncGroups(""); update(); });
@@ -1833,7 +1866,7 @@ function renderDatabase(route) {
     group.append(el("label",text,{for:input.id}), input);
     controls.append(group);
   }
-  page.append(title, controls, status, table);
+  page.append(title, controls, status, pager, table);
   main.replaceChildren(page);
   update();
 }
