@@ -95,6 +95,47 @@ def item_kind(category, categories):
             'book':'book','tool':'tool'}.get(root,'item')
 
 
+def add_processes(db, rows, things, records, sites, farm, evidence):
+    stations = {}
+    for key, thing in things.items():
+        if 'thing:'+key in db:
+            stations.setdefault(thing['trait'].split(',')[0], []).append('thing:'+key)
+    for row in rows:
+        key = row['id']
+        page = 'process:'+key
+        matches = stations.get(row['factory'], [])
+        station = matches[0] if len(matches)==1 else None
+        output = 'thing:'+row['thing']
+        if output not in db:
+            output = None
+        output_name = db[output]['name'] if output else row['thing'] or 'Special operation'
+        title = db[station]['name'] if station else row['factory']
+        quantity = int(row['num']) if output and row['num'].isdigit() else None
+        inputs = [[('thing:'+token if 'thing:'+token in db else token) for token in slot.split(',')]
+                  for slot in (row['ing1'],row['ing2'],row['ing3']) if slot]
+        literal = bool(station and output and inputs and all(ref in db for slot in inputs for ref in slot))
+        process = dict(station=station, output=output, quantity=quantity, inputs=inputs, literal=literal,
+                       rawYield=row['num'], unavailable='notImplemented' in row.values())
+        db[page] = dict(name=f'{output_name} · {title} #{key}', nameJa='', kind='process', aliases=[row['factory']],
+                        category=title, process=process, craftSites=sites.get(station,[]), evidence=evidence('recipes.csv',key))
+        for ref in sorted({s for slot in inputs for s in slot} | {station or ''}):
+            if ref in db:
+                db[ref].setdefault('usedBy',[]).append(page)
+        if output:
+            db[output].setdefault('madeBy',[]).append(page)
+        if not literal or not quantity or key in ('6','18'):
+            continue
+        for ref in [output, station, *(s for slot in inputs for s in slot)]:
+            records.setdefault(ref, {k:db[ref][k] for k in ('name','nameJa','evidence')})
+        farm['targets'].setdefault(output, dict(name=output_name, nameJa=db[output]['nameJa'], aliases=[],
+                                                kind='resource',evidence=db[output]['evidence']))
+        db[output]['farmTarget'] = output
+        farm['methods'].setdefault(output,[]).append(dict(kind='processor', title='Process at the '+title,
+            station=station, stationSites=sites.get(station,[]), inputs=[dict(quantity=1,options=opts) for opts in inputs],
+            outputQuantity=quantity, repeatability='repeatable', rate=None, spoiler=False, details=[],
+            evidence=evidence('recipes.csv',key), references=[db[station]['evidence']]))
+
+
 def add_items(db, things, categories, crafting, dishes, sites, farm, evidence):
     for key, row in things.items():
         ref = 'thing:' + key

@@ -16,6 +16,22 @@ test('additional source families keep their own IDs, labels, and valid links',()
   assert.ok(db['chara:loytel'].identityLinks.includes('job:gunner'));
   for(const entry of Object.values(db)) for(const id of entry.identityLinks??[]) assert.ok(db[id],id);
 });
+test('process index distinguishes fixed yields from conditional operations',()=>{
+  const plank=db['process:12'];
+  assert.equal(plank?.process.station,'thing:sawmill');
+  assert.equal(plank.process.quantity,2);
+  assert.deepEqual(plank.process.inputs,[['thing:log']]);
+  assert.equal(db['process:28'].process.quantity,null);
+  assert.equal(db['process:25'].process.output,null);
+  assert.ok(db['thing:log'].usedBy.includes('process:12'));
+  assert.equal(Object.values(db).filter(e=>e.kind==='process').length,70);
+  assert.ok(d.farm.methods['thing:plank'].some(m=>m.outputQuantity===2 && m.station==='thing:sawmill'));
+  for(const entry of Object.values(db).filter(e=>e.process)) {
+    const p=entry.process;
+    if(p.station)assert.ok(db[p.station]);
+    if(p.output)assert.ok(db[p.output]);
+  }
+});
 test('item pages use pinned families, recipes and reverse uses',()=>{
   assert.equal(db['thing:bed']?.kind,'furniture');
   assert.equal(db['thing:734'].kind,'food');

@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 import urllib.request
 
-from catalog import add_items, omit_item, add_references, reference_exclusion
+from catalog import add_processes, add_items, omit_item, add_references, reference_exclusion
 
 ROOT = Path(__file__).resolve().parent
 COMMIT = "b2305e8f01a6c4c9b2a1d3a263f66fd6e0e20d55"
@@ -378,6 +378,8 @@ def build(snapshot_dir=None):
     tables = {table: list(csv.DictReader(io.StringIO(read_snapshot(table, snapshot_dir).decode("utf-8-sig"))))
               for table in ("races.csv", "jobs.csv", "stats.csv", "elements.csv", "charas.csv", "zones.csv", "objs.csv")}
     add_references(database, tables, evidence)
+    process_table = csv.DictReader(io.StringIO(read_snapshot("recipes.csv", snapshot_dir).decode("utf-8-sig")))
+    add_processes(database, process_table, all_things, records, station_sites, farm, evidence)
     description_rows = {"things.csv": things, "charas.csv": characters, "materials.csv": materials,
                         "objs.csv": objects, "zones.csv": zones, "religions.csv": gods}
     for entry in database.values():

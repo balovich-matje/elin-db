@@ -1047,6 +1047,7 @@ function initHeader() {
 }
 
 const directoryPaths = {
+  process:"M3 7h17l-4-4m5 14H4l4 4M3 7v5m18 5v-5",
   character:"M3 20v-3a5 5 0 0 1 10 0v3zM8 10a3 3 0 1 0 0-6 3 3 0 1 0 0 6zm7-5a3 3 0 0 1 0 6m1 2q5 0 5 7h-5", race:"M3 4q16 0 16 11a6 6 0 0 1-12 0zM8 10l6 7", job:"M3 8h18v12H3zM8 8V4h8v4M3 13h18m-9-2v4",
   status:"M2 12h5l3-8 4 16 3-8h5",effect:"M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z",object:"M2 8l10-5 10 5-10 5zM2 13l10 5 10-5M2 18l10 5 10-5",
   furniture:"M5 11V5h14v6M3 10v8h18v-8h-4v4H7v-4zM6 18v3m12-3v3", building:"M3 21V10l9-7 9 7v11H3zm6 0v-8h6v8",
@@ -1573,6 +1574,29 @@ function renderDatabase(route) {
         source.append(el("p", "In-game description", {class:"eyebrow"}), el("p",entry.description));
         page.append(source);
       }
+      if(entry.process) {
+        const p=entry.process;
+        const target=id=>link(data.database[id].name,databaseLink(id,data.database[id].kind));
+        const inputs=p.inputs.map((slot,i)=>{
+          const choices=el("span");
+          slot.forEach((id,j)=>{if(j) choices.append(" or ");choices.append(getEntry(data,id)?target(id):id);});
+          return [`Input ${i+1}`,choices];
+        });
+        page.append(resultFacts([["Station",p.station?target(p.station):entry.category],...inputs,
+          ["Output",p.output?target(p.output):"Special operation"],["Quantity field",p.rawYield]]));
+        if(p.literal && p.quantity) {
+          page.append(mechanicsPanel("Batch planner","Uses the fixed output per operation. Each input row is one separate slot.",
+            {needed:["Desired output",10,1,100000]},({needed})=>{
+              const runs=Math.ceil(needed/p.quantity);
+              const totals=new Map();
+              for(const options of p.inputs) {
+                const key=options.map(ref=>data.database[ref].name).join(" or ");
+                totals.set(key,(totals.get(key)??0)+runs);
+              }
+              return [resultFacts([["Operations",runs],["Total output",runs*p.quantity],["Surplus",runs*p.quantity-needed],...totals])];
+            },["Operations = desired output divided by the fixed recipe yield, rounded up. Repeated slots add together. No speed or skill modifiers assumed."]));
+        } else page.append(el("p",p.unavailable?"This source row is marked not implemented.":"Special selectors or variable output: a fixed batch calculation is not verified."));
+      }
       if(entry.baseStats) {
         page.append(el("h2","Base attribute fields"),resultFacts(Object.entries(entry.baseStats).map(([id,value])=>{
           const attr=getEntry(data,`attribute:${id}`);return [attr?.name??id,value];
@@ -1590,7 +1614,7 @@ function renderDatabase(route) {
       if(entry.craftRecipe) links.append(link("Crafting recipe →",`#${new URLSearchParams({view:"crafting",recipe:entry.craftRecipe,q:entry.name})}`));
       if(entry.dishRecipe) links.append(link("Cooking tree →",recipeLink(entry.dishRecipe)));
       if(links.childElementCount) page.append(links);
-      for(const [label,ids] of [["Fixed-map placements",entry.craftSites],["Used in recipes",entry.usedBy]]) {
+      for(const [label,ids] of [["Fixed-map placements",entry.craftSites],["Produced by",entry.madeBy],["Used in recipes",entry.usedBy]]) {
         if(!ids?.length) continue;
         const list=el("ul",null,{class:"catalog-uses"});
         for(const ref of ids) {
