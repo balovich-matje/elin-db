@@ -12,6 +12,7 @@ test('a pinned hammer recipe retains alternative quantities and links the fixed 
   assert.deepEqual(hammer.stationSites,['zone:tinkerCamp']);
   assert.deepEqual(hammer.slots[0].options,[{item:'thing:rock',quantity:2},{item:'thing:ingot',quantity:1}]);
   assert.ok(findRecipes(data,'hammer tinker ingot').some(r=>r.id===hammer.id));
+  assert.deepEqual(findRecipes(data,'bed')[0].stationSites,['zone:mysilia']);
 });
 
 test('craft quality separates recipe difficulty, familiarity, and the static bypass', async () => {

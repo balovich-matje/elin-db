@@ -50,9 +50,9 @@ test('processor acquisitions preserve alternate grains, output quantity, and gen
 
 test('processor methods link only documented fixed-map station placements', () => {
   const [ingot]=visibleMethods(data,'thing:ingot');
-  assert.deepEqual(ingot.stationSites,['zone:derphy','zone:lumiest','zone:noyel']);
+  assert.deepEqual(ingot.stationSites,['zone:derphy','zone:lumiest','zone:mysilia','zone:noyel']);
   const [dough]=visibleMethods(data,'thing:dough_bread');
-  assert.deepEqual(dough.stationSites,['zone:derphy','zone:foxtown','zone:lumiest','zone:noyel']);
+  assert.deepEqual(dough.stationSites,['zone:derphy','zone:foxtown','zone:lumiest','zone:mysilia','zone:noyel']);
   const noyel=data.database['zone:noyel'].stations;
   assert.equal(noyel.find(x=>x.item==='thing:anvil').count,2);
   assert.ok(noyel.every(x=>data.records[x.item]));

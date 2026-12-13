@@ -1713,7 +1713,7 @@ function renderDatabase(route) {
         page.append(el("h2","Stations on the fixed map"),resultFacts(entry.stations.map(({item,count})=>{
           const label=`${name(item)} × ${count}`;
           const route=routes[item]?link("See processing route →",`#${new URLSearchParams({view:"farm",q:routes[item]})}`)
-            : item==="thing:factory_tinker"?link("See tinkering recipes →",`#${new URLSearchParams({view:"crafting",q:item})}`):"Placed station";
+            : ["thing:factory_tinker","thing:factory_wood"].includes(item)?link(item==="thing:factory_tinker"?"See tinkering recipes →":"See carpentry recipes →",`#${new URLSearchParams({view:"crafting",q:item})}`):"Placed station";
           return [label,route];
         })),el("p",`Verified in ${entry.stationMap.map}. Ownership, access, and changes in your save can affect use. This is not a full list of town services.`,{class:"small muted"}));
       }
