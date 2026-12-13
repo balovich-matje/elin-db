@@ -8,7 +8,9 @@ from build_ingredients import read_snapshot
 # Columns/rows from the pinned render pass → PMesh asset, not the sprite's physical height.
 SHEETS = {'obj_S': ('objs_S', 64, 64), 'obj': ('objs', 64, 64), 'chara': ('objs_C', 32, 32),
           'obj_L': ('objs_L', 24, 64), 'obj_LV': ('objs_L', 24, 64),
-          'chara_L': ('objs_CL', 32, 16)}
+          'chara_L': ('objs_CL', 32, 16),
+          'chara_LW': ('objs_CL', 16, 16),
+          'chara_LL': ('objs_CLL', 8, 8)}
 
 
 def stage_catalog(game, out, fixture, snapshot_dir):

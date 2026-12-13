@@ -41,6 +41,19 @@ class LocalSiteTest(unittest.TestCase):
                         "white_vixen", "fox_maid", "militant", "kogitsunemaru", "sword_muramasa2", "warmonger"):
                 with Image.open(out / "icons" / (key + ".png")) as image:
                     self.assertIsNotNone(image.getbbox(), key)
+            if os.environ.get("ELIN_SNAPSHOT_DIR"):
+                bundle = json.loads((out / "ingredients.json").read_text())
+                self.assertNotIn("icon",bundle["database"]["thing:cauldron2"])
+                for ref, atlas_name, cell, tile in [("chara:korgon", "objs_CLL", 256, 3), ("chara:unicorn", "objs_CL", 256, 207),
+                                                     ("chara:kraken", "objs_CL", 256, 202),
+                                                     ("chara:shark_mech", "objs_CL", 256, 206),
+                                                     ("thing:cauldron", "objs", 64, 2823)]:
+                    path = out / "icons" / (bundle["database"][ref]["icon"] + ".png")
+                    self.assertTrue(path.is_file(), ref)
+                    with Image.open(path) as image, Image.open(GAME / "Package/_Elona/Texture" / (atlas_name + ".png")) as sheet:
+                        x, y = tile % 100 * cell, tile // 100 * cell
+                        source = sheet.crop((x, y, x + cell, y + cell)).convert("RGBA")
+                        self.assertEqual(image.tobytes(), source.crop(source.getbbox()).tobytes(), ref)
             self.assertFalse((out / "objs_S.png").exists())
             if os.environ.get("ELIN_SNAPSHOT_DIR"):
                 for ref, stem in [('chara:minotaur','catalog_objs_CL_128x256_113'),('thing:caseL','catalog_objs_L_80x64_1603')]:

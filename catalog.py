@@ -17,6 +17,30 @@ def reference_exclusion(table, row):
         return 'No English name'
 
 
+# Player-facing paraphrases of the pinned elements.textExtra, not inferred rates.
+FEAT_EFFECTS = {
+    'featGolem': 'Prevents daze and bleeding. It does not imply immunity to other conditions.',
+    'featManaBond': 'Reduces the consequences of mana overflow.',
+    'featGrowParts': 'Starts with fewer body parts but can grow additional ones.',
+    'featFairyWeak': 'Improves evasion but prevents equipping items heavier than 1s.',
+    'featFluffyTail': 'Equipping waist gear slows this character down.',
+    'featSnail': 'Salt can melt this character.',
+    'featManaPrecision': 'Makes allied targets less likely to be hit by your area spells.',
+    'featMetal': 'Greatly reduces incoming damage.',
+    'featElderCrab': 'Can hold a target in place with its claws.',
+    'featSpike': 'Attackers can take damage from this character’s thorns.',
+    'featSplit': 'Taking damage can cause this character to split.',
+    'featAcidBody': 'Attackers can be burned by this character’s acid.',
+    'featLoyal': 'Can protect allies by guarding them.',
+    'featNirvana': 'Insults can give this character the Euphoric condition.',
+    'featBaby': 'Milk supports growth. This character can also imprint.',
+    'featHeavyEater': 'Raises the hunger limit.',
+    'featLightEater': 'Lowers the hunger limit.',
+    'featNorland': 'Raises the hunger limit and protects items from destruction by cold.',
+    'featMassSummoner': 'Raises the number of minions you can have summoned at once.',
+}
+
+
 def add_references(db, tables, evidence):
     linked = {(entry['evidence']['table'], entry['evidence']['key']) for entry in db.values()}
     groups = {'feat':'Feats','resist':'Resistances','enchant':'Enchantments','ether':'Ether disease',
@@ -36,6 +60,12 @@ def add_references(db, tables, evidence):
                                                  if row[k].lstrip('-').isdigit()})
             elif table == 'elements.csv':
                 ref = f'element:{key}'
+                if row['category'] == 'feat':
+                    summary = FEAT_EFFECTS.get(row['alias'])
+                    if summary and row['textExtra']:
+                        entry['effectText'] = summary
+                    elif row['textExtra'] and not any(c in row['textExtra'] for c in '#{}@'):
+                        entry['notes'] = [s.strip() for s in row['textExtra'].splitlines() if s.strip()]
                 entry.update(kind='effect',category=groups.get(row['category'],row['category'].title()),
                              aliases=[row['alias']] if row['alias'] else [])
             elif table == 'stats.csv':

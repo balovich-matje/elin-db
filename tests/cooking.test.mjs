@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {defaults, calculate, encode, decode} from '../site/cooking.mjs';
+import {defaults, calculate, encode, decode, cookingSlots} from '../site/cooking.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../data/local/ingredients.json', import.meta.url)));
 const season = (state, item) => {state.slots[1] = {item, raw: null, decayed: false};};
@@ -24,6 +24,18 @@ test('all atlas dishes accept user-supplied ingredient values without inventing 
   assert.equal(calculate(data,takeout,'recipe:735').failure,0);
   const stew=defaults(data,'recipe:zassouni'); stew.slots[0].raw=10;
   assert.equal(calculate(data,stew,'recipe:zassouni').nutrition,20);
+});
+
+test('weed stew offers real alternatives and an optional herb',()=>{
+  const dish='recipe:zassouni', [base,herb]=cookingSlots(data,dish,0);
+  assert.deepEqual(base.options,['thing:grass','thing:pasture','manual']);
+  assert.deepEqual(base.amounts,{'thing:grass':5,'thing:pasture':1});
+  assert.ok(herb.options.includes('thing:herb_red'));
+  const state=defaults(data,dish);
+  assert.equal(calculate(data,state,dish).nutrition,11);
+  state.slots[0].item='thing:pasture';state.slots[1].item='thing:herb_red';
+  assert.equal(calculate(data,state,dish).nutrition,12);
+  assert.deepEqual(decode(data,encode(data,state,dish),dish),state);
 });
 
 test('bread has its own slots, including Gourmet’s extra seasoning slot', () => {

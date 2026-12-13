@@ -20,4 +20,5 @@ class CoverageTest(unittest.TestCase):
                     self.assertIn(record['page'], fixture['database'])
                 elif record['state'] == 'excluded':
                     self.assertTrue(record['reason'])
-        self.assertEqual(sum(r['state']=='published' for rows in report['tables'].values() for r in rows),len(fixture['database']))
+        self.assertEqual(sum(r['state']=='published' for rows in report['tables'].values() for r in rows),sum(not e.get('seedOf') for e in fixture['database'].values()))
+        self.assertEqual(sum(bool(e.get('seedOf')) for e in fixture['database'].values()),65)

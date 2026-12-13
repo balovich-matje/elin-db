@@ -51,7 +51,10 @@ function skillLabel(alias, text) {
 
 function glyph(id) {
   if (publicPreview) return "";
-  if (!iconIds.has(id)) return el("span", "No icon", { class: "badge" });
+  if (!iconIds.has(id)) {
+    const icon=getEntry(data,id)?.icon;
+    return icon?el("img",null,{class:"icon",src:`icons/${icon}.png`,alt:""}):"";
+  }
   const image = el("img", null, { class: "icon", src: `icons/${id.split(":")[1]}.png`, alt: "" });
   image.addEventListener("error", () => image.replaceWith(el("span", "Icon unavailable", { class: "badge" })), { once: true });
   return image;
@@ -150,10 +153,12 @@ function slotsFor(dish, recipe, path = "dish") {
     const options = slot.options || slot.documentedCandidates;
     const label = slot.optional ? "Optional" : "Required";
     const fallback = slot.match ? name(`thing:${slot.match.id}`) : "Ingredient";
-    li.append(el("span", options.length ? `${label} · ${slot.quantity}${options.length > 1 ? " · choose one" : ""}` : `${label} · ${fallback}`, { class: "badge" }));
+    li.append(el("span", options.length ? `${label}${slot.amounts?"":` · ${slot.quantity}`}${options.length > 1 ? " · choose one" : ""}` : `${label} · ${fallback}`, { class: "badge" }));
     options.forEach((item, j) => {
       const itemPath = `${slotPath}-${j}`;
-      li.append(choice(dish, item, itemPath));
+      const option=choice(dish,item,itemPath);
+      if(slot.amounts) option.querySelector("a").prepend(`${slot.amounts[item]} × `);
+      li.append(option);
       const processor = Object.entries(data.recipes).find(([key, r]) => key.startsWith("processor:") && r.output === item);
       if (!processor || path !== "dish") return;
       const [, nested] = processor;
@@ -225,17 +230,17 @@ function cookingEditor(dish,saved) {
     state.slots.length=Math.min(state.slots.length,rules.length);
     while(state.slots.length<rules.length) state.slots.push(emptySlot());
     slotArea.replaceChildren();
-    rules.forEach(({options:items,optional,match}, i) => {
+    rules.forEach(({options:items,optional,match,amounts}, i) => {
     const slot = state.slots[i];
     const box = el("fieldset");
-    const label=match.kind==="unresolved"?match.id: getEntry(data,`thing:${match.id}`)?.name??match.id;
+    const label=amounts?"Choose one":match.kind==="unresolved"?match.id: getEntry(data,`thing:${match.id}`)?.name??match.id;
     box.append(el("legend", `${label} · ${optional ? "optional" : "required"}`));
     if (!items.length) {
       box.append(el("p", "Empty in this preview — substitutions not modeled.", { class: "muted small" }));
     } else {
       const choose = el("select", null, { id: `cook-item-${i}` });
       if (optional) choose.append(el("option", "Leave empty", { value: "" }));
-      for (const id of items) choose.append(el("option", id==="manual"?"Enter in-game value":name(id), { value: id }));
+      for (const id of items) choose.append(el("option", id==="manual"?"Enter in-game value":amounts?`${amounts[id]} × ${name(id)}`:name(id), { value: id }));
       choose.value = slot.item ?? "";
       const raw = number(`cook-nut-${i}`, "Override raw nutrition (optional)", slot.raw ?? "", 100000, value => { slot.raw = value; });
       const decay = el("input", null, { type: "checkbox", id: `cook-decay-${i}` });
@@ -423,7 +428,7 @@ function farmDetail(target) {
         ["Earliest eligible danger",r.firstEligible??"Not in the generic roll"]]),
         el("p","This applies only to procedural maps that run the generic vein pass. It does not rule out fixed placements or other sources.",{class:"small"})];
     },["The ore/gem branch is already chosen. Roll three nested uniform integers starting from floor(danger/10)+2. Clamp the final tier to at most 4 and at least 0, 1 from danger 25, or 2 from danger 60. Then select using the pinned material weights within that group and tier."]));
-  const methodNames = { processor:"Processor recipe", directCraft:"Direct recipe", procedural: "Procedural vein", access: "Access warning", habitat: "Habitat report", craft: "Crafting outcome" };
+  const methodNames = { gather:"Gathering route", processor:"Processor recipe", directCraft:"Direct recipe", procedural: "Procedural vein", access: "Access warning", habitat: "Habitat report", craft: "Crafting outcome" };
   for (const method of methods) {
     const card = el("section", null, { class: "farm-method" });
     card.append(el("p", methodNames[method.kind], { class: "eyebrow" }), el("h3", method.title));
@@ -433,6 +438,12 @@ function farmDetail(target) {
       card.append(el("p", `Repeatability: ${method.repeatability} · Acquisition rate: ${rateText(method.rate)}`, { class: "small" }));
     }
     for (const text of method.details) card.append(el("p", text));
+    if(method.hugeRock) card.append(mechanicsPanel("Huge rock mining check",
+      "For a normal pickaxe at full efficiency. Iron starts at 56 hardness. Use effective tool power for an upgraded pickaxe.",
+      {skill:["Mining skill",30,0,10000],toolHardness:["Pickaxe power",56,0,10000]},({skill,toolHardness})=>{
+        const check=harvestCheck({skill,toolHardness,base:50,hardness:target.hardness,hard:true});
+        return [resultFacts([["Required power",check.required],["Your power",check.power],["Result",check.passes?"Passes":"Too hard"],["Minimum Mining",check.minSkill]])];
+      },["Huge rock (object 100): 3 × material hardness + 50. Mining adds floor(skill × 1.5) to pickaxe power. Not a spawn threshold."]));
     if (method.inputs) {
       const inputs = el("ul");
       for (const slot of method.inputs) {
@@ -455,7 +466,7 @@ function farmDetail(target) {
       const processId=`process:${method.evidence.key}`;
       if(getEntry(data,processId)) card.append(el("span"," · "),link("View processing recipe →",databaseLink(processId)));
     }
-    else if (method.evidence.kind === "community") card.append(evidence(method.evidence, "Community report on Steam"));
+    else if (method.evidence.kind === "community") card.append(evidence(method.evidence, method.evidence.label??"Community report on Steam"));
     else card.append(el("p", `Code-derived, not playtested: ${method.evidence.symbols.join("; ")}`, { class: "small" }));
     if (method.stationSites?.length) {
       const sites=el("ul");
@@ -1326,7 +1337,7 @@ function resultFacts(rows) {
   for(const [label,value] of rows) {
     const detail=el("dd");
     detail.append(value instanceof Node ? value : String(value));
-    dl.append(el("dt",label),detail);
+    const term=el("dt");term.append(label);dl.append(term,detail);
   }
   return dl;
 }
@@ -1592,6 +1603,11 @@ function renderDatabase(route) {
         source.append(el("p", "In-game description", {class:"eyebrow"}), el("p",entry.description));
         page.append(source);
       }
+      if(entry.effectText || entry.notes?.length && entry.kind==="effect") {
+        page.append(el("h2","What it changes"));
+        if(entry.effectText) page.append(el("p",entry.effectText));
+        else entry.notes.forEach((text,i)=>page.append(el("p",(entry.notes.length>1?`Variant ${i+1}: `:"")+text.replace(/,\s*/g," · "))));
+      }
       if(entry.condition) {
         const c=entry.condition, speed=c.alias==="ConBuffStats";
         const adjusted=["ConWeakness","ConBane"].includes(c.alias);
@@ -1626,10 +1642,37 @@ function renderDatabase(route) {
             },["Operations = desired output divided by the fixed recipe yield, rounded up. Repeated slots add together. No speed or skill modifiers assumed."]));
         } else page.append(el("p",p.unavailable?"This source row is marked not implemented.":"Special selectors or variable output: a fixed batch calculation is not verified."));
       }
+      if(entry.stationPeers) {
+        if(entry.noBaseTile) page.append(el("p","No standalone sprite is assigned in the source table. Availability in play is unconfirmed."));
+        if(["thing:cauldron","thing:cauldron2"].includes(id)) page.append(el("p","The cauldron accepts both cauldron and camp pot recipes. Both records use this rule."));
+        if(["thing:467","thing:469","thing:oven"].includes(id)) page.append(el("p","These ovens have distinct artwork. Recipe access depends on the station’s base ID, not its appearance."));
+        const peers=el("div",null,{class:"catalog-links"});
+        for(const ref of entry.stationPeers) peers.append(link(`${entry.name} · ${ref.slice(6)}`,databaseLink(ref,"station")));
+        page.append(el("h2","Other records with this name"),peers);
+      }
+      if(entry.seedOf) {
+        const plant=getEntry(data,entry.seedOf);
+        page.append(resultFacts([["Grows into",link(plant.name,databaseLink(entry.seedOf,plant.kind))],
+          ["Standard random seed pool",entry.randomSeed?"Eligible":"Excluded"],
+          ["Base item",link("Seed",databaseLink("thing:seed","seed"))]]));
+      }
+      if(entry.seedVariant) page.append(link(getEntry(data,entry.seedVariant).name,databaseLink(entry.seedVariant,"seed")));
+      if(id==="thing:seed") page.append(el("p","The plant stored on a seed determines what grows. Named seeds are variants of this item."),link("Browse seeds",databaseLink("","seed")));
       if(entry.baseStats) {
         page.append(el("h2","Base attribute fields"),resultFacts(Object.entries(entry.baseStats).map(([id,value])=>{
-          const attr=getEntry(data,`attribute:${id}`);return [attr?.name??id,value];
+          const attr=getEntry(data,`attribute:${id}`), label=attributeLabel(id,attr?.name??id);
+          if(attr?.icon) label.prepend(el("img",null,{class:"stat-icon",alt:"",src:`icons/${attr.icon}.png`}));
+          return [label,value];
         })),el("p","Source values, not the final stats of a generated character.",{class:"small muted"}));
+      }
+      if(entry.examples?.length) {
+        const gallery=el("div",null,{class:"examples",role:"region","aria-label":"Example characters",tabindex:"0"});
+        for(const ref of entry.examples) {
+          const person=getEntry(data,ref), card=link(person.name,databaseLink(ref,person.kind));
+          if(person.icon) card.prepend(el("img",null,{src:`icons/${person.icon}.png`,alt:"",loading:"lazy"}));
+          gallery.append(card);
+        }
+        page.append(el("h2",`Example characters (${entry.examples.length})`),gallery);
       }
       if(entry.identityLinks?.length) {
         const refs=el("div",null,{class:"catalog-links"});
@@ -1643,7 +1686,7 @@ function renderDatabase(route) {
       if(entry.craftRecipe) links.append(link("Crafting recipe →",`#${new URLSearchParams({view:"crafting",recipe:entry.craftRecipe,q:entry.name})}`));
       if(entry.dishRecipe) links.append(link("Cooking tree →",recipeLink(entry.dishRecipe)));
       if(links.childElementCount) page.append(links);
-      for(const [label,ids] of [["Fixed-map placements",entry.craftSites],["Produced by",entry.madeBy],["Used in recipes",entry.usedBy]]) {
+      for(const [label,ids] of [["Inherited by",entry.innateRaces],["Racial feats",entry.innateFeats],["Fixed-map placements",entry.craftSites],["Produced by",entry.madeBy],["Used in recipes",entry.usedBy]]) {
         if(!ids?.length) continue;
         const list=el("ul",null,{class:"catalog-uses"});
         for(const ref of ids) {
@@ -1852,6 +1895,12 @@ function renderDatabase(route) {
         }
       }
       if (entry.farmTarget) {
+        const routes=visibleMethods(data,entry.farmTarget).filter(m=>m.kind==="gather");
+        if(routes.length) {
+          page.append(el("h2","Where to gather"));
+          for(const m of routes) page.append(el("h3",m.title),el("p",m.details[0]),evidence(m.evidence,m.evidence.label));
+          if(routes.some(m=>m.hugeRock)) page.append(el("p","Area danger requirement unknown. Check your pickaxe in Farm Picker."));
+        }
         const label = {gear:"How to obtain it", creature:"Where to look for it", location:"Obsidian source notes", material:"Check acquisition notes"}[entry.kind];
         page.append(link(label??"Acquisition notes", `#${new URLSearchParams({view:"farm", q:entry.farmTarget})}`), el("span", " · "));
       } else if (entry.kind === "gear" || entry.kind === "creature") page.append(el("p", "No acquisition or habitat method is documented in this preview.", {class:"small"}));
@@ -1918,6 +1967,8 @@ function renderDatabase(route) {
         sprite.addEventListener("error",()=>sprite.remove(),{once:true});titleLink.prepend(sprite);
       }
       name.append(titleLink);
+      if(entry.stationPeers || entry.seedOf && ["weed seed","mushroom tree seed","white flower seed"].includes(entry.name))
+        name.append(el("small",` · ${entry.id.split(":")[1]}${entry.noBaseTile?" · no base sprite":""}`,{class:"muted"}));
       row.append(name, el("td", databaseCategories[entry.kind]), el("td", subgroup(entry)));
       return row;
     }));

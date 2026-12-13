@@ -378,6 +378,40 @@ def build(snapshot_dir=None):
     tables = {table: list(csv.DictReader(io.StringIO(read_snapshot(table, snapshot_dir).decode("utf-8-sig"))))
               for table in ("races.csv", "jobs.csv", "stats.csv", "elements.csv", "charas.csv", "zones.csv", "objs.csv")}
     add_references(database, tables, evidence)
+    from stone_routes import add_stone_routes
+    add_stone_routes(farm, database)
+    stations = {}
+    for ref, entry in database.items():
+        if entry['kind'] == 'station':
+            stations.setdefault(entry['name'], []).append(ref)
+    for peers in stations.values():
+        if len(peers) < 2:
+            continue
+        for ref in peers:
+            row = all_things[ref.split(':', 1)[1]]
+            database[ref].update(stationPeers=[other for other in peers if other != ref],
+                                 noBaseTile=not row['_idRenderData'] and row['tiles']=='0')
+    for plant in tables['objs.csv']:
+        tags = plant['tag'].split(',')
+        if 'seed' not in tags:
+            continue
+        obj, seed = 'obj:'+plant['id'], 'seed:'+plant['id']
+        database[obj]['seedVariant'] = seed
+        database[seed] = dict(kind='seed', name=plant['name']+' seed', nameJa='', aliases=[],
+                              seedOf=obj, category=plant['objType'].title()+' seeds',
+                              randomSeed='rareSeed' not in tags and plant['alias']!='redpepper' and int(plant['chance'])>0,
+                              evidence=evidence('objs.csv',plant['id']))
+    feats = {r['alias']: 'element:'+r['id'] for r in tables['elements.csv'] if r['category']=='feat'}
+    for race in tables['races.csv']:
+        race_ref = 'race:'+race['id']
+        for token in race['elements'].split(','):
+            feat = feats.get(token.partition('/')[0])
+            if feat in database and race_ref in database:
+                database[feat].setdefault('innateRaces', []).append(race_ref)
+                database[race_ref].setdefault('innateFeats', []).append(feat)
+    for ref, character in sorted(database.items(), key=lambda pair: pair[1]['name'].casefold()):
+        for identity in character.get('identityLinks', []):
+            database[identity].setdefault('examples', []).append(ref)
     process_table = csv.DictReader(io.StringIO(read_snapshot("recipes.csv", snapshot_dir).decode("utf-8-sig")))
     add_processes(database, process_table, all_things, records, station_sites, farm, evidence)
     description_rows = {"things.csv": things, "charas.csv": characters, "materials.csv": materials,
@@ -858,7 +892,7 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
         fields = dict((part.partition("/")[0], part.partition("/")[2]) for part in things[key]["elements"].split(",") if part)
         n = fields.get("nutrition", "")
         if not n.isdigit():
-            return None
+            return 'thing:'+key if key in ('grass','pasture') and 'rawNutrition' in records.get('thing:'+key,{}) else None
         item = record(key)
         records[item].update(rawNutrition=int(n), rawMainTraits={k: int(v) for k,v in fields.items()
             if k in {"STR","END","DEX","PER","LER","WIL","MAG","CHA"} and v.lstrip("-").isdigit()})
@@ -900,6 +934,9 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
             # Preserve the original pizza links; category examples have the same proven ancestry.
             for previous, slot in zip(pizza_slots, recipe_slots):
                 slot["documentedCandidates"] = list(dict.fromkeys(previous["documentedCandidates"] + slot["documentedCandidates"]))
+        from cooking_options import expand_slot
+        for slot in recipe_slots:
+            expand_slot(slot, things, category_child, nutrition, record, records)
         dish = f"recipe:{key}"
         atlas[dish] = {"output": record(key), "station": record(row["factory"]), "sourceLevel": int(row["LV"]),
                        "slots": recipe_slots, "evidence": evidence("things.csv", key)}
@@ -1042,6 +1079,10 @@ def coverage_report(fixture, snapshot_dir):
     pages = {}
     for key, entry in fixture["database"].items():
         source = entry["evidence"]
+        if entry.get('seedOf'):
+            if key != 'seed:'+source['key'] or fixture['database'][entry['seedOf']]['evidence'] != source:
+                raise ValueError(f'Invalid derived seed: {key}')
+            continue
         pair = (source["table"], str(source["key"]))
         if pair in pages:
             raise ValueError(f"Duplicate page source: {pair}")

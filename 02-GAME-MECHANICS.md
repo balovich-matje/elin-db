@@ -22,6 +22,16 @@
 - **Reusable external snapshot:** pocke’s repository, commit `b2305e8f01a6c4c9b2a1d3a263f66fd6e0e20d55`, folder `db/EA 23.362 Patch 1/`. Start with `things.csv`, `recipes.csv`, `materials.csv`, `objs.csv`, `charas.csv`, `zones.csv`, `categories.csv`, `religions.csv`, `elements.csv`. Reference copy, **not** permission to mirror every asset. The live SourceCard/SourceBlock workbooks are useful for inspecting authoring fields; they can move independently of the pinned export.[91][87][66]
 - To recheck a method, use a read-only assembly browser; on the scout machine `$HOME/.dotnet/tools/ilspycmd` with `DOTNET_ROOT="$HOME/.dotnet"` worked. Example: `DOTNET_ROOT="$HOME/.dotnet" "$HOME/.dotnet/tools/ilspycmd" -t Recipe "$HOME/GameHub/steamapps/common/Elin/Elin_Data/Managed/Elin.dll"`. `Rand.rnd(int)` is in **`Plugins.BaseCore.dll`**, not `Elin.dll`. Do not distribute binaries or decompiled source as website content. No dependency on ephemeral scout files is required to reproduce the inspection.
 
+### Catalog review — Stable
+
+- Wide `chara_LW` uses objs_CL 16×16, `chara_LL` uses objs_CLL 8×8. Both 256 px cells, decimal-100 addresses. Leave `pcc_L` and `innos2` unassigned.
+- Weed stew: grass/5 or pasture/1 plus optional herb. Plain grass/pasture default to zero (no nutrition element); use a supplied override for modified items. Match direct categories, not runtime origins.
+- Marble mountain sightings: https://www.reddit.com/r/ElinsInn/comments/1hch5dn/ (player report); standard stone floor and wall possibilities: https://ylvapedia.wiki/wiki/Elin:Digging . No guaranteed spawns. Object 100 check is separate from route evidence.
+
+- `TraitSeed.MakeSeed` creates `thing:seed` and applies an object ID. `seed:<obj id>` is a derived browsing route for each seed-tagged object. `TraitSeed.GetRandomSeedObj` excludes rareSeed and alias redpepper, then weights by chance. No claim about merchants, wild seed yields or every possible seed source.
+- `elements.csv` 1217 `featGolem` textExtra names daze and bleeding immunities. Link literal race elements by alias; no claim about every generated character. Local notes use non-templated textExtra only; do not infer missing rank substitutions.
+- `TraitCauldron.Contains` accepts cauldron and camppot. `things.csv` cauldron2 has tile 0 and no renderer. Oven IDs oven, 467, 469 use distinct tiles; `Trait.Contains` uses origin if present, otherwise owner ID. Flat rows alone cannot settle runtime origins.
+
 ### Local reference art — Stable render passes
 
 Read `resources.assets` and `sharedassets0.assets` with UnityPy. Follow the renderer → pass → PMesh pointer: chara uses a 32×32 grid, chara_L 32×16, obj/obj_S 64×64, obj_L and obj_LV 24×64. These are grid dimensions, not pixel sizes. Decode the first positive tile with decimal-100 indexing. This depicts one base variant, not generated tint, animation or player customization. Do not copy atlas assets to public builds.

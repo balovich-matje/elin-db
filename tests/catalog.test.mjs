@@ -4,6 +4,28 @@ import {readFileSync} from 'node:fs';
 import {categories,findEntries} from '../site/database.mjs';
 const d=JSON.parse(readFileSync(new URL('../data/local/ingredients.json',import.meta.url)));
 const db=d.database;
+test('same-name stations remain distinct without claiming separate recipe pools',()=>{
+  assert.deepEqual(db['thing:cauldron2'].stationPeers,['thing:cauldron']);
+  assert.equal(db['thing:cauldron2'].noBaseTile,true);
+  assert.deepEqual(db['thing:oven'].stationPeers.sort(),['thing:467','thing:469']);
+});
+test('seed variants link both ways and distinguish excluded random rolls',()=>{
+  assert.equal(db['seed:49']?.name,'apple tree seed');
+  assert.equal(db['seed:38'].name,'cabbage seed');
+  assert.equal(db['seed:38'].randomSeed,true);
+  for(const id of [90,141]) assert.equal(db[`seed:${id}`].randomSeed,false);
+  for(const [id,e] of Object.entries(db)) if(e.seedOf) assert.equal(db[e.seedOf].seedVariant,id);
+});
+test('Arcane Core exposes its effects and race sources',()=>{
+  assert.match(db['element:1217'].effectText??'',/daze.*bleeding/i);
+  assert.ok(db['element:1217'].innateRaces.includes('race:machine'));
+  assert.ok(db['race:machine'].innateFeats.includes('element:1217'));
+});
+test('race and class galleries reverse only real identity links',()=>{
+  assert.ok(db['race:demon'].examples?.includes('chara:yochlol'));
+  assert.ok(db['job:thief'].examples.includes('chara:fiama'));
+  for(const [id,e] of Object.entries(db)) for(const ref of e.examples??[]) assert.ok(db[ref].identityLinks.includes(id));
+});
 test('additional source families keep their own IDs, labels, and valid links',()=>{
   assert.equal(db['job:warrior']?.kind,'job');
   assert.equal(db['race:fairy'].baseStats.STR,3);
