@@ -43,6 +43,8 @@ class LocalSiteTest(unittest.TestCase):
                     self.assertIsNotNone(image.getbbox(), key)
             self.assertFalse((out / "objs_S.png").exists())
             if os.environ.get("ELIN_SNAPSHOT_DIR"):
+                for ref, stem in [('chara:minotaur','catalog_objs_CL_128x256_113'),('thing:caseL','catalog_objs_L_80x64_1603')]:
+                    self.assertEqual(bundle['database'][ref].get('icon'),stem)
                 for ref, atlas_name, cell, tile in [('chara:bat','objs_C',128,1710), ('thing:wheat','objs_S',32,3410), ('thing:bed','objs',64,1604)]:
                     self.assertTrue(bundle['database'][ref].get('icon'),ref)
                     path = out / 'icons' / (bundle['database'][ref]['icon']+'.png')

@@ -5,7 +5,10 @@ from contextlib import ExitStack
 from build_ingredients import read_snapshot
 
 
-SHEETS = {'obj_S': ('objs_S', 32), 'obj': ('objs', 64), 'chara': ('objs_C', 128)}
+# Columns/rows from the pinned render pass → PMesh asset, not the sprite's physical height.
+SHEETS = {'obj_S': ('objs_S', 64, 64), 'obj': ('objs', 64, 64), 'chara': ('objs_C', 32, 32),
+          'obj_L': ('objs_L', 24, 64), 'obj_LV': ('objs_L', 24, 64),
+          'chara_L': ('objs_CL', 32, 16)}
 
 
 def stage_catalog(game, out, fixture, snapshot_dir):
@@ -24,17 +27,20 @@ def stage_catalog(game, out, fixture, snapshot_dir):
                 first = row['tiles'].partition(',')[0]
                 if render not in SHEETS or not first.isdigit() or int(first)==0:
                     continue
-                name, cell = SHEETS[render]
+                name, cols, rows = SHEETS[render]
                 if name not in sheets:
                     sheets[name] = stack.enter_context(Image.open(game / 'Package/_Elona/Texture' / (name+'.png')))
                 atlas = sheets[name]
                 tile = int(first)
-                x, y = tile % 100 * cell, tile // 100 * cell
-                if x+cell > atlas.width or y+cell > atlas.height:
+                if atlas.width % cols or atlas.height % rows:
+                    raise ValueError(f'Unexpected grid for {name}')
+                width,height = atlas.width//cols, atlas.height//rows
+                x, y = tile % 100 * width, tile // 100 * height
+                if x+width > atlas.width or y+height > atlas.height:
                     continue
-                stem = f'catalog_{name}_{tile}'
+                stem = f'catalog_{name}_{width}x{height}_{tile}'
                 if stem not in written:
-                    image = atlas.crop((x,y,x+cell,y+cell)).convert('RGBA')
+                    image = atlas.crop((x,y,x+width,y+height)).convert('RGBA')
                     box = image.getbbox()
                     if not box:
                         continue

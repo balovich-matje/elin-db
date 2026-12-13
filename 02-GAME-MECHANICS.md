@@ -22,6 +22,10 @@
 - **Reusable external snapshot:** pocke’s repository, commit `b2305e8f01a6c4c9b2a1d3a263f66fd6e0e20d55`, folder `db/EA 23.362 Patch 1/`. Start with `things.csv`, `recipes.csv`, `materials.csv`, `objs.csv`, `charas.csv`, `zones.csv`, `categories.csv`, `religions.csv`, `elements.csv`. Reference copy, **not** permission to mirror every asset. The live SourceCard/SourceBlock workbooks are useful for inspecting authoring fields; they can move independently of the pinned export.[91][87][66]
 - To recheck a method, use a read-only assembly browser; on the scout machine `$HOME/.dotnet/tools/ilspycmd` with `DOTNET_ROOT="$HOME/.dotnet"` worked. Example: `DOTNET_ROOT="$HOME/.dotnet" "$HOME/.dotnet/tools/ilspycmd" -t Recipe "$HOME/GameHub/steamapps/common/Elin/Elin_Data/Managed/Elin.dll"`. `Rand.rnd(int)` is in **`Plugins.BaseCore.dll`**, not `Elin.dll`. Do not distribute binaries or decompiled source as website content. No dependency on ephemeral scout files is required to reproduce the inspection.
 
+### Local reference art — Stable render passes
+
+Read `resources.assets` and `sharedassets0.assets` with UnityPy. Follow the renderer → pass → PMesh pointer: chara uses a 32×32 grid, chara_L 32×16, obj/obj_S 64×64, obj_L and obj_LV 24×64. These are grid dimensions, not pixel sizes. Decode the first positive tile with decimal-100 indexing. This depicts one base variant, not generated tint, animation or player customization. Do not copy atlas assets to public builds.
+
 ## 1. Identity and relationships
 
 Think in pairs: **item form + material**, **recipe + chosen ingredients**, **creature + place and generation rule**. `thing:ore` is the loose item, `material:55` is obsidian, `obj:18` is an ore vein. `thing:ingot` can also be made of obsidian. A site that flattens those into a single string will recommend the wrong source or dismantling route. `chance` is commonly a relative weight in a particular pool, not a percentage. `LV` is context-dependent, not a universal unlock floor. Examples from the same-build rows:[91]
