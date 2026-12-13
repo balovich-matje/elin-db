@@ -434,12 +434,26 @@ function farmDetail(target) {
     for (const text of method.details) card.append(el("p", text));
     if (method.inputs) {
       const inputs = el("ul");
-      for (const slot of method.inputs) inputs.append(el("li", `${slot.quantity} × ${slot.options ? slot.options.map(name).join(" or ") : slot.item ? name(slot.item) : slot.category}${slot.optional ? " — optional" : ""}`));
+      for (const slot of method.inputs) {
+        const row=el("li");
+        (slot.options??[slot]).forEach((choice,index)=>{
+          const ref=typeof choice==="string"?choice:choice.item;
+          const item=getEntry(data,ref);
+          if(index) row.append(" or ");
+          row.append(`${choice.quantity??slot.quantity} × `,item?link(item.name,databaseLink(ref)):ref?name(ref):slot.category);
+        });
+        if(slot.optional) row.append(" — optional");
+        inputs.append(row);
+      }
       card.append(inputs);
     }
     if (method.kind === "directCraft") card.append(evidence(method.evidence,"Pinned recipe row"),el("span"," · "),
       link("Open in Crafting Assistant →",`#${new URLSearchParams({view:"crafting",q:target.id.split(":").at(-1),recipe:target.id.replace("thing:","recipe:")})}`));
-    else if (method.kind === "processor") card.append(evidence(method.evidence,"Pinned processor row"),el("span"," · "));
+    else if (method.kind === "processor") {
+      card.append(evidence(method.evidence,"Pinned processor row"));
+      const processId=`process:${method.evidence.key}`;
+      if(getEntry(data,processId)) card.append(el("span"," · "),link("View processing recipe →",databaseLink(processId)));
+    }
     else if (method.evidence.kind === "community") card.append(evidence(method.evidence, "Community report on Steam"));
     else card.append(el("p", `Code-derived, not playtested: ${method.evidence.symbols.join("; ")}`, { class: "small" }));
     if (method.stationSites?.length) {

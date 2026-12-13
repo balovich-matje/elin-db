@@ -162,6 +162,18 @@ def add_items(db, things, categories, crafting, dishes, sites, farm, evidence):
         if output not in db:
             continue
         db[output]['craftRecipe'] = key
+        db[output]['farmTarget'] = output
+        farm['targets'].setdefault(output, {k:db[output][k] for k in ('name','nameJa','kind','aliases','evidence')})
+        methods = farm['methods'].setdefault(output,[])
+        method = next((m for m in methods if m['kind']=='directCraft'), None)
+        if method is None:
+            method = dict(kind='directCraft', repeatability='repeatable', rate=None, spoiler=False,
+                          station=recipe['station'], inputs=recipe['slots'], evidence=recipe['evidence'])
+            methods.append(method)
+        method['stationSites'] = sites.get(recipe['station'],[])
+        method['title'] = 'Craft at ' + things[recipe['station'].split(':')[1]]['name'] if recipe['station'] else 'Craft by hand'
+        method['details'] = [{'always_known':'Always known.', 'unknown':'Learning method not verified.',
+                              'inspiration_candidate':'Eligible for inspiration, not a guaranteed unlock.'}[recipe['learning']]]
         inputs = {recipe['station']}
         for slot in recipe['slots']:
             inputs.add(slot.get('item'))

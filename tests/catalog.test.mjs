@@ -40,6 +40,16 @@ test('live status wiring resolves actual pinned aliases and caps',async()=>{
   assert.equal(conditionPreview(db['status:34'].condition,10000,'SpSpeedDown').duration,499);
   assert.equal(conditionPreview(db['status:42'].condition,100).duration,35);
 });
+test('all catalog crafts have navigable Farm routes and retain per-option quantities',()=>{
+  const hammer=d.farm.methods['thing:hammer']?.find(m=>m.kind==='directCraft');
+  assert.equal(hammer?.station,'thing:factory_tinker');
+  assert.deepEqual(hammer.inputs[0].options,[{item:'thing:rock',quantity:2},{item:'thing:ingot',quantity:1}]);
+  for(const [key,r] of Object.entries(d.crafting)) {
+    if(!db[r.output])continue;
+    assert.equal(db[r.output].farmTarget,r.output,key);
+    assert.ok(d.farm.methods[r.output].some(m=>m.kind==='directCraft'),key);
+  }
+});
 test('item pages use pinned families, recipes and reverse uses',()=>{
   assert.equal(db['thing:bed']?.kind,'furniture');
   assert.equal(db['thing:734'].kind,'food');
