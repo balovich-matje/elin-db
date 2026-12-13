@@ -2,7 +2,7 @@
 export function findRecipes(data, query) {
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   return Object.entries(data.crafting).map(([id, recipe]) => ({id, ...recipe})).filter(recipe => {
-    const ids = [recipe.output, recipe.station, ...recipe.slots.map(slot => slot.item)];
+    const ids = [recipe.output, recipe.station, ...recipe.slots.flatMap(slot => slot.options?.map(option => option.item) ?? [slot.item])];
     const haystack = [recipe.id, recipe.station ?? 'quick craft', recipe.skill,
       ...ids.filter(Boolean).flatMap(id => [id, data.records[id]?.name, data.records[id]?.nameJa]),
       ...recipe.slots.map(slot => slot.category)].join(' ').toLowerCase();

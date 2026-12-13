@@ -286,9 +286,17 @@ function craftDetail(recipe) {
   const requirements = el("ul");
   for (const slot of recipe.slots) {
     const ingredient = slot.item ? name(slot.item) : `${slot.category} (any eligible item)`;
-    requirements.append(el("li", `${slot.quantity} × ${ingredient}${slot.optional ? " — optional" : ""}${slot.color ? " — sets the color" : ""}`));
+    const amounts=slot.options?.map(option=>`${option.quantity} × ${name(option.item)}`).join(" or ") ?? `${slot.quantity} × ${ingredient}`;
+    requirements.append(el("li", `${amounts}${slot.optional ? " — optional" : ""}${slot.color ? " — sets the color" : ""}`));
   }
   box.append(title, rows, el("h3", "Ingredients"), requirements, evidence(recipe.evidence, "Stable recipe source"));
+  if(recipe.stationSites?.length) {
+    const sites=el("ul");
+    for(const id of recipe.stationSites) {
+      const row=el("li");row.append(link(getEntry(data,id).name,databaseLink(id,"location")));sites.append(row);
+    }
+    box.append(el("h3","Stations on fixed maps"),sites);
+  }
   if (recipe.output !== "thing:734") box.append(craftQualityPanel(recipe.recipeLevel));
   if (!recipe.categoryAllowsEnhancement) {
     box.append(el("p", "Not eligible for the furniture enhancement branch.", { class: "small" }));
@@ -1704,7 +1712,9 @@ function renderDatabase(route) {
         const routes={"thing:millstone":"thing:dough_bread","thing:smelter":"thing:ingot"};
         page.append(el("h2","Stations on the fixed map"),resultFacts(entry.stations.map(({item,count})=>{
           const label=`${name(item)} × ${count}`;
-          return [label,routes[item]?link("See processing route →",`#${new URLSearchParams({view:"farm",q:routes[item]})}`):"Placed station"];
+          const route=routes[item]?link("See processing route →",`#${new URLSearchParams({view:"farm",q:routes[item]})}`)
+            : item==="thing:factory_tinker"?link("See tinkering recipes →",`#${new URLSearchParams({view:"crafting",q:item})}`):"Placed station";
+          return [label,route];
         })),el("p",`Verified in ${entry.stationMap.map}. Ownership, access, and changes in your save can affect use. This is not a full list of town services.`,{class:"small muted"}));
       }
       if (entry.kind === "plant") page.append(el("p", "This is a map object, not the item in your pack. The base harvest field is not a player skill threshold or a yield guarantee."));

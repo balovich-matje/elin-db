@@ -5,6 +5,15 @@ import {findRecipes, enhancementFixture} from '../site/crafting.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../data/local/ingredients.json', import.meta.url)));
 
+test('a pinned hammer recipe retains alternative quantities and links the fixed tinkerer station', () => {
+  const hammer=findRecipes(data,'hammer').find(r=>r.id==='recipe:hammer');
+  assert.equal(hammer?.station,'thing:factory_tinker');
+  assert.equal(hammer.learning,'always_known');
+  assert.deepEqual(hammer.stationSites,['zone:tinkerCamp']);
+  assert.deepEqual(hammer.slots[0].options,[{item:'thing:rock',quantity:2},{item:'thing:ingot',quantity:1}]);
+  assert.ok(findRecipes(data,'hammer tinker ingot').some(r=>r.id===hammer.id));
+});
+
 test('craft quality separates recipe difficulty, familiarity, and the static bypass', async () => {
   const {craftQuality} = await import('../site/crafting.mjs');
   assert.deepEqual([15,16,19,20,30,40].map(skill => craftQuality({skill,difficulty:20})), [-10,0,0,10,20,20]);

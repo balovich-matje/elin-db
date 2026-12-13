@@ -336,6 +336,30 @@ def build(snapshot_dir=None):
             records.setdefault(ref, {"name": row["name"], "nameJa": row["name_JP"], "evidence": evidence("things.csv", item)})
             location["stations"].append({"item": ref, "count": count})
             station_sites.setdefault(ref, []).append(zone)
+    # The hammer and nail rows use literal alternatives with per-choice quantities.
+    for key in ("hammer", "nail"):
+        row = all_things[key]
+        if row["factory"] != "factory_tinker" or all_things[row["factory"]]["trait"] != "Workbench,handicraft" or row["recipeKey"] != "*":
+            raise ValueError(f"Pinned tinkering recipe changed: {key}")
+        slots = []
+        for raw in row["components"].split(","):
+            options = []
+            for choice in raw.split("|"):
+                match = re.fullmatch(r"([a-z0-9_]+)(?:/([1-9][0-9]*))?", choice)
+                if not match or match[1] not in all_things:
+                    raise ValueError(f"Unsupported tinkering selector: {choice}")
+                item, qty = match.groups()
+                ref = f"thing:{item}"
+                records.setdefault(ref, {"name": all_things[item]["name"], "evidence": evidence("things.csv", item)})
+                options.append({"item": ref, "quantity": int(qty or 1)})
+            slots.append({**(options[0] if len(options) == 1 else {"options": options}), "optional": False, "color": False})
+        records[f"thing:{key}"] = {"name": row["name"], "nameJa": row["name_JP"], "evidence": evidence("things.csv", key)}
+        crafting[f"recipe:{key}"] = {"output": f"thing:{key}", "station": "thing:factory_tinker", "quickCraft": False,
+            "skill": "handicraft", "recipeLevel": int(row["LV"]), "learning": "always_known", "slots": slots,
+            "categoryAllowsEnhancement": False, "evidence": evidence("things.csv", key)}
+    for recipe in crafting.values():
+        if recipe["station"] in station_sites:
+            recipe["stationSites"] = station_sites[recipe["station"]]
     for processor in processors.values():
         output = processor["output"]
         target = records[output]
