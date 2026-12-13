@@ -903,14 +903,12 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
         dish = f"recipe:{key}"
         atlas[dish] = {"output": record(key), "station": record(row["factory"]), "sourceLevel": int(row["LV"]),
                        "slots": recipe_slots, "evidence": evidence("things.csv", key)}
-        # Same normal dish branch as the pinned pizza. Do not model arbitrary dishes from flat metadata alone.
-        if key not in {"734", "666", "660"}:
-            continue
+        # Unknown ingredient instances require explicit player nutrition, never a placeholder zero.
         options = [[ref for ref in slot["documentedCandidates"] if nutrition(ref.split(":",1)[1])] for slot in recipe_slots]
         extra = [nutrition(i) for i in ("yeast", "sugar", "cheese")] if len(recipe_slots) < 3 and not any(s["match"]["id"] == "seasoning" for s in recipe_slots) else []
-        if any(not opts and not slot["optional"] for opts,slot in zip(options,recipe_slots)):
-            raise ValueError(f"Missing required calculator ingredient: {dish}")
-        calculators[dish] = {"slotOptions": options, "extraSeasoning": extra}
+        calculators[dish] = {"slotOptions": [opts+["manual"] for opts in options],
+                             "extraSeasoning": [ref for ref in extra if ref]+["manual"] if extra else [],
+                             "noFail": "no_fail" in row["tag"].split(","), "bonusNutrition": 6 if key=="zassouni" else 0}
     return atlas, calculators
 
 

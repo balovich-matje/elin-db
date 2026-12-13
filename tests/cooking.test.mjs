@@ -6,6 +6,26 @@ import {defaults, calculate, encode, decode} from '../site/cooking.mjs';
 const data = JSON.parse(readFileSync(new URL('../data/local/ingredients.json', import.meta.url)));
 const season = (state, item) => {state.slots[1] = {item, raw: null, decayed: false};};
 
+test('all atlas dishes accept user-supplied ingredient values without inventing unknown nutrition',()=>{
+  const dishes=Object.keys(data.recipes).filter(k=>k.startsWith('recipe:'));
+  assert.equal(dishes.length,75);
+  for(const dish of dishes) {
+    assert.ok(data.cooking[dish],dish);
+    const state=defaults(data,dish);
+    for(const slot of state.slots) if(slot.item) {slot.item='manual';slot.raw=10;}
+    assert.ok(Number.isInteger(calculate(data,state,dish).nutrition));
+    assert.deepEqual(decode(data,encode(data,state,dish),dish),state);
+  }
+  const fish=defaults(data,'recipe:109');
+  assert.equal(calculate(data,fish,'recipe:109').nutrition,null);
+  fish.slots[0].raw=15;
+  assert.equal(calculate(data,fish,'recipe:109').nutrition,20);
+  const takeout=defaults(data,'recipe:735'); takeout.skill=0;
+  assert.equal(calculate(data,takeout,'recipe:735').failure,0);
+  const stew=defaults(data,'recipe:zassouni'); stew.slots[0].raw=10;
+  assert.equal(calculate(data,stew,'recipe:zassouni').nutrition,20);
+});
+
 test('bread has its own slots, including Gourmet’s extra seasoning slot', () => {
   const dish='recipe:666', state=defaults(data,dish);
   assert.equal(state.skill,1);

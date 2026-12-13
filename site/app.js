@@ -192,7 +192,7 @@ function cookingEditor(dish,saved) {
     try {
       const result = calculate(data,state,dish);
       output.replaceChildren(el("h3", "Code-derived result"),
-        el("p", `Nutrition if successful: ${result.nutrition}`),
+        el("p", result.nutrition===null?"Enter raw nutrition for each manual ingredient to see the total.":`Nutrition if successful: ${result.nutrition}`),
         el("p", `Failure roll: ${(result.failure * 100).toFixed(2)}%`),
         el("p", `Modeled raw trait contributions: ${Object.entries(result.mainTraitContributions).map(([k, v]) => `${k} +${v}`).join(" · ") || "None"}`),
         el("p", result.spoiled ? "A successful dish spoils with these inputs." : "No decayed ingredients selected."),
@@ -228,14 +228,14 @@ function cookingEditor(dish,saved) {
     rules.forEach(({options:items,optional,match}, i) => {
     const slot = state.slots[i];
     const box = el("fieldset");
-    const label=name(`thing:${match.id}`);
+    const label=match.kind==="unresolved"?match.id: getEntry(data,`thing:${match.id}`)?.name??match.id;
     box.append(el("legend", `${label} · ${optional ? "optional" : "required"}`));
     if (!items.length) {
       box.append(el("p", "Empty in this preview — substitutions not modeled.", { class: "muted small" }));
     } else {
       const choose = el("select", null, { id: `cook-item-${i}` });
       if (optional) choose.append(el("option", "Leave empty", { value: "" }));
-      for (const id of items) choose.append(el("option", name(id), { value: id }));
+      for (const id of items) choose.append(el("option", id==="manual"?"Enter in-game value":name(id), { value: id }));
       choose.value = slot.item ?? "";
       const raw = number(`cook-nut-${i}`, "Override raw nutrition (optional)", slot.raw ?? "", 100000, value => { slot.raw = value; });
       const decay = el("input", null, { type: "checkbox", id: `cook-decay-${i}` });
@@ -245,7 +245,8 @@ function cookingEditor(dish,saved) {
       decLabel.prepend(decay);
       function sync() {
         raw.field.disabled = decay.disabled = slot.item === null;
-        raw.field.placeholder = slot.item === null ? "No ingredient" : `Default: ${data.records[slot.item].rawNutrition}`;
+        raw.group.querySelector("label").textContent=slot.item==="manual"?"Raw nutrition per ingredient":"Override raw nutrition (optional)";
+        raw.field.placeholder = slot.item === null ? "No ingredient" : slot.item==="manual"?"Required for total":`Default: ${data.records[slot.item].rawNutrition}`;
       }
       choose.addEventListener("change", () => {
         slot.item = choose.value || null;
@@ -263,7 +264,7 @@ function cookingEditor(dish,saved) {
   }
   drawSlots();
   area.append(el("h2", `Cooking calculator · ${name(data.recipes[dish].output)}`, { id: "cook-title" }),
-    el("p", "Uses the listed ingredient examples and their base values. Override raw nutrition to match an in-game ingredient. Unlisted substitutions, final trait scaling, and Creative Cooking are not modeled.", { class: "muted small" }));
+    el("p", "Use one in-game nutrition value per occupied slot. Manual inputs do not validate substitutions or include traits. Creative Cooking and final trait scaling are not modeled.", { class: "muted small" }));
   if (inputError) area.append(el("p", inputError, { role: "alert" }));
   area.append(form, output, showShare, shareArea);
   update();

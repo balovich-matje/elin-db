@@ -38,21 +38,27 @@ export function calculate(data, state, dish=DISH) {
   const slots=validate(data,state,dish);
   const deficit = Math.max(0, data.recipes[dish].sourceLevel - state.skill);
   // Count the F > S pairs where F ∈ [0, 10*deficit) and S ∈ [0,100).
-  const width = deficit * 10;
+  const width = data.cooking[dish].noFail ? 0 : deficit * 10;
   const n = Math.min(width, 100);
   const failure = width ? (n * (n - 1) / 2 + Math.max(0, width - 100) * 100) / (width * 100) : 0;
   const scale = 100 - (slots.length - 1) * 5 - (state.gourmet >= 3 ? 10 : 0);
   const mainTraitContributions = {};
-  let nutrition = 5;
+  let nutrition = 5 + (data.cooking[dish].bonusNutrition??0);
+  let missing=false;
   for (const slot of slots) {
     if (slot.item === null) continue;
+    if(slot.item==='manual') {
+      if(slot.raw===null) missing=true;
+      else nutrition+=Math.trunc(slot.raw*scale/100);
+      continue;
+    }
     const ingredient = data.records[slot.item];
     nutrition += Math.trunc((slot.raw ?? ingredient.rawNutrition) * scale / 100);
     for (const [trait, value] of Object.entries(ingredient.rawMainTraits)) {
       mainTraitContributions[trait] = (mainTraitContributions[trait] ?? 0) + value;
     }
   }
-  return {nutrition, failure, mainTraitContributions, spoiled: slots.some(s => s.decayed)};
+  return {nutrition:missing?null:nutrition, failure, mainTraitContributions, spoiled: slots.some(s => s.decayed)};
 }
 
 export function encode(data, state, dish=DISH) {
