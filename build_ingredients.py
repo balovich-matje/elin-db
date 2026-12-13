@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 import urllib.request
 
-from catalog import add_items, omit_item
+from catalog import add_items, omit_item, add_references, reference_exclusion
 
 ROOT = Path(__file__).resolve().parent
 COMMIT = "b2305e8f01a6c4c9b2a1d3a263f66fd6e0e20d55"
@@ -375,6 +375,9 @@ def build(snapshot_dir=None):
                        if processor["processorType"] == "Smelter" else [],
             "references": [processor["stationEvidence"]]})
     add_items(database, all_things, all_categories, crafting, atlas, station_sites, farm, evidence)
+    tables = {table: list(csv.DictReader(io.StringIO(read_snapshot(table, snapshot_dir).decode("utf-8-sig"))))
+              for table in ("races.csv", "jobs.csv", "stats.csv", "elements.csv", "charas.csv", "zones.csv", "objs.csv")}
+    add_references(database, tables, evidence)
     description_rows = {"things.csv": things, "charas.csv": characters, "materials.csv": materials,
                         "objs.csv": objects, "zones.csv": zones, "religions.csv": gods}
     for entry in database.values():
@@ -1056,6 +1059,8 @@ def coverage_report(fixture, snapshot_dir):
                 record.update(state="excluded", reason="Supporting lookup table, not a standalone entity")
             elif table == "things.csv" and omit_item(row):
                 record.update(state="excluded", reason=omit_item(row))
+            elif reference_exclusion(table,row):
+                record.update(state="excluded", reason=reference_exclusion(table,row))
             elif "name" in row and not row["name"]:
                 record.update(state="excluded", reason="No English display name")
             elif "godArtifact" in row.get("tag", "").split(","):

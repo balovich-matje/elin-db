@@ -1047,6 +1047,8 @@ function initHeader() {
 }
 
 const directoryPaths = {
+  character:"M3 20v-3a5 5 0 0 1 10 0v3zM8 10a3 3 0 1 0 0-6 3 3 0 1 0 0 6zm7-5a3 3 0 0 1 0 6m1 2q5 0 5 7h-5", race:"M3 4q16 0 16 11a6 6 0 0 1-12 0zM8 10l6 7", job:"M3 8h18v12H3zM8 8V4h8v4M3 13h18m-9-2v4",
+  status:"M2 12h5l3-8 4 16 3-8h5",effect:"M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z",object:"M2 8l10-5 10 5-10 5zM2 13l10 5 10-5M2 18l10 5 10-5",
   furniture:"M5 11V5h14v6M3 10v8h18v-8h-4v4H7v-4zM6 18v3m12-3v3", building:"M3 21V10l9-7 9 7v11H3zm6 0v-8h6v8",
   tool:"M4 20l10-10m-3-5 4-3 7 7-3 4zM3 19l2 2", station:"M2 8h20v4H2zM5 12v9m14-9v9M5 17h14M7 8V4h10v4",
   food:"M3 12h18c-1 6-4 8-9 8s-8-2-9-8zM7 8c3-2-2-3 1-5m4 5c3-2-2-3 1-5m4 5c3-2-2-3 1-5", fish:"M3 12q7-11 14-2l5-3v10l-5-3q-7 9-14-2zM8 11v1",
@@ -1571,6 +1573,18 @@ function renderDatabase(route) {
         source.append(el("p", "In-game description", {class:"eyebrow"}), el("p",entry.description));
         page.append(source);
       }
+      if(entry.baseStats) {
+        page.append(el("h2","Base attribute fields"),resultFacts(Object.entries(entry.baseStats).map(([id,value])=>{
+          const attr=getEntry(data,`attribute:${id}`);return [attr?.name??id,value];
+        })),el("p","Source values, not the final stats of a generated character.",{class:"small muted"}));
+      }
+      if(entry.identityLinks?.length) {
+        const refs=el("div",null,{class:"catalog-links"});
+        for(const ref of entry.identityLinks) {
+          const target=getEntry(data,ref);refs.append(link(`${target.kind==="race"?"Race":"Class"}: ${target.name}`,databaseLink(ref,target.kind)));
+        }
+        page.append(refs);
+      }
       if(entry.baseWeight!=null) page.append(resultFacts([["Base weight",`${entry.baseWeight/1000} s`]]));
       const links=el("div",null,{class:"catalog-links"});
       if(entry.craftRecipe) links.append(link("Crafting recipe →",`#${new URLSearchParams({view:"crafting",recipe:entry.craftRecipe,q:entry.name})}`));
@@ -1786,7 +1800,7 @@ function renderDatabase(route) {
       }
       if (entry.farmTarget) {
         const label = {gear:"How to obtain it", creature:"Where to look for it", location:"Obsidian source notes", material:"Check acquisition notes"}[entry.kind];
-        page.append(link(label, `#${new URLSearchParams({view:"farm", q:entry.farmTarget})}`), el("span", " · "));
+        page.append(link(label??"Acquisition notes", `#${new URLSearchParams({view:"farm", q:entry.farmTarget})}`), el("span", " · "));
       } else if (entry.kind === "gear" || entry.kind === "creature") page.append(el("p", "No acquisition or habitat method is documented in this preview.", {class:"small"}));
       page.append(evidence(entry.evidence, "Pinned Stable row"));
       if (entry.categoryEvidence) page.append(el("span", " · "), evidence(entry.categoryEvidence, "Category and slot source"));

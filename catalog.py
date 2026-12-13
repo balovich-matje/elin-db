@@ -1,6 +1,74 @@
 """Build player-facing indexes; do not treat the presence of a row as a drop source."""
 
 
+def reference_exclusion(table, row):
+    if table == 'zones.csv' and row['name'].lower().startswith(('test ', 'dev room')):
+        return 'Developer or test map'
+    if table == 'charas.csv':
+        if row['id'].startswith('test_') or row['id'] in {'chara', 'player'}:
+            return 'Test or player template'
+        if row['id'] in {'golden_knight','fairysan','cat_black','exile','defender','black_angel','android','white_vixen','fox_maid','militant'}:
+            return 'Reward character; see deity profile'
+        if '#' in row['name'] or (row['name']=='*r' and (not row['aka'] or '*' in row['aka'])):
+            return 'Generated name without a stable literal label'
+    if table == 'elements.csv' and not row['category']:
+        return 'Unclassified engine field, not a standalone mechanic'
+    if 'name' in row and not row['name']:
+        return 'No English name'
+
+
+def add_references(db, tables, evidence):
+    linked = {(entry['evidence']['table'], entry['evidence']['key']) for entry in db.values()}
+    groups = {'feat':'Feats','resist':'Resistances','enchant':'Enchantments','ether':'Ether disease',
+              'mutation':'Mutations','slot':'Body slots','tech':'Technology','landfeat':'Land feats',
+              'policy':'Policies','food':'Food effects'}
+    for table, rows in tables.items():
+        for row in rows:
+            key = row['id']
+            if (table,key) in linked or reference_exclusion(table,row):
+                continue
+            entry = dict(name=row['name'], nameJa=row.get('name_JP',''), aliases=[], evidence=evidence(table,key),
+                         description=row.get('detail') or None)
+            if table in {'races.csv','jobs.csv'}:
+                kind = 'race' if table=='races.csv' else 'job'
+                ref = f'{kind}:{key}'
+                entry.update(kind=kind,baseStats={k:int(row[k]) for k in ('STR','END','DEX','PER','LER','WIL','MAG','CHA','SPD')
+                                                 if row[k].lstrip('-').isdigit()})
+            elif table == 'elements.csv':
+                ref = f'element:{key}'
+                entry.update(kind='effect',category=groups.get(row['category'],row['category'].title()),
+                             aliases=[row['alias']] if row['alias'] else [])
+            elif table == 'stats.csv':
+                ref = f'status:{key}'
+                entry.update(kind='status',category=row['group'] or 'Other conditions', aliases=[row['alias']],
+                             condition={k:row[k] for k in ('duration','durationMax','defenseAttb','resistance')})
+            elif table == 'zones.csv':
+                ref = f'zone:{key}'
+                entry.update(kind='location',locationType='Other locations',biome=row['idBiome'],
+                             baseLevel=int(row['LV']) if row['LV'].isdigit() else None)
+            elif table == 'objs.csv':
+                ref = f'obj:{key}'
+                entry.update(kind='object', category=row['objType'].title(), harvestField=row['reqHarvest'] or None)
+            elif table == 'charas.csv':
+                ref = f'chara:{key}'
+                if row['name']=='*r':
+                    entry.update(name=row['aka'],nameJa=row['aka_JP'],category='Generated characters')
+                else:
+                    entry.update(category='Named records' if row['aka'] else 'Other characters',
+                                 aliases=[row['aka']] if row['aka'] else [])
+                entry.update(kind='character',race=row['race'],job=None if row['job']=='none' else row['job'],
+                             baseLevel=int(row['LV']) if row['LV'].isdigit() else None)
+            else:
+                raise ValueError(f'Unsupported reference source: {table}')
+            if ref in db:
+                raise ValueError(f'Duplicate reference: {ref}')
+            db[ref] = entry
+    for row in tables['charas.csv']:
+        entry = db.get('chara:'+row['id'])
+        if entry:
+            entry['identityLinks'] = [ref for ref in ('race:'+row['race'],'job:'+row['job']) if ref in db]
+
+
 def omit_item(row):
     if row['id'].startswith('test_') or set(row['tag'].split(',')) & {'editor', 'hidden', 'oneblock_only'}:
         return 'Test, editor, hidden or alternate-mode item'
