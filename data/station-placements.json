@@ -1,0 +1,12 @@
+{
+  "build": "EA 23.362 Patch 1",
+  "sites": {
+    "derphy": {"map": "derphy.z", "sha256": "6d02dd661d6eae19ced697ae6f0db8a8491bc2f481c6b04bdabda7bc0906a9f3", "stations": {"anvil": 1, "millstone": 1, "smelter": 2}},
+    "foxtown": {"map": "foxtown.z", "sha256": "76086e84d0c182e71d49146a817aaefe7e5df6acf2fa28bc518cb517905a2edc", "stations": {"bonfire": 2, "millstone": 2}},
+    "foxtown_nefu": {"map": "foxtown_nefu.z", "sha256": "950d340e411ec5a3dbed8fc05f04f9b2c62697db7b7d8318e48c9b9529de0466", "stations": {"bonfire": 1}},
+    "lumiest": {"map": "lumiest.z", "sha256": "3bdeb38a2c9f110169c0a72b14c175d38aba9e27ceda7206ddadcd2eb7fae0a9", "stations": {"anvil": 1, "millstone": 2, "smelter": 1}},
+    "noyel": {"map": "noyel.z", "sha256": "66acc5aecc9007abc914e4144bce4e330e5d899ced85b247f971c3c45b542314", "stations": {"anvil": 2, "millstone": 1, "smelter": 1}},
+    "tinkerCamp": {"map": "tinkerCamp.z", "sha256": "7c2cec4b5de55f3dc805e24e45fe6cfaf2123c2ca2a15b120abb7684e8f69909", "stations": {"anvil": 1, "factory_tinker": 1}},
+    "vernis": {"map": "vernis.z", "sha256": "c83b3f2afd5095d8e418f62835df9b43a23a72c79949bdc1ebdec093f07a7edb", "stations": {"bonfire": 1}}
+  }
+}

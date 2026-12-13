@@ -317,6 +317,25 @@ def build(snapshot_dir=None):
     database.update(build_resource_entries(things, farm["targets"], snapshot_dir))
     atlas, cooking = build_cooking_atlas(all_things, all_categories, records, slots)
     expand_farm(farm, database, crafting, all_things, records, snapshot_dir)
+    site_manifest = json.loads((ROOT / "data/station-placements.json").read_text(encoding="utf-8"))
+    if site_manifest["build"] != BUILD:
+        raise ValueError("Fixed station placements are not pinned to this build")
+    station_sites = {}
+    for key, site in sorted(site_manifest["sites"].items()):
+        zone = f"zone:{key}"
+        location = database[zone]
+        if location["kind"] != "location" or not re.fullmatch(r"[a-f0-9]{64}", site["sha256"]):
+            raise ValueError(f"Invalid map evidence: {key}")
+        location["stationMap"] = {"map": site["map"], "sha256": site["sha256"]}
+        location["stations"] = []
+        for item, count in sorted(site["stations"].items()):
+            row = all_things[item]
+            if not isinstance(count, int) or count < 1:
+                raise ValueError(f"Invalid station count: {key} {item}")
+            ref = f"thing:{item}"
+            records.setdefault(ref, {"name": row["name"], "nameJa": row["name_JP"], "evidence": evidence("things.csv", item)})
+            location["stations"].append({"item": ref, "count": count})
+            station_sites.setdefault(ref, []).append(zone)
     for processor in processors.values():
         output = processor["output"]
         target = records[output]
@@ -324,6 +343,7 @@ def build(snapshot_dir=None):
                                            "kind": "resource", "aliases": [], "evidence": target["evidence"]})
         farm["methods"].setdefault(output, []).append({"kind": "processor", "title": "Process at the " + records[processor["station"]]["name"],
             "station": processor["station"], "inputs": processor["slots"], "outputQuantity": processor["outputQuantity"],
+            "stationSites": station_sites.get(processor["station"], []),
             "repeatability": "repeatable", "rate": None, "spoiler": False, "evidence": processor["evidence"],
             "details": ["Ore and ingot are item forms. This row does not establish a source for any particular ore material."]
                        if processor["processorType"] == "Smelter" else [],

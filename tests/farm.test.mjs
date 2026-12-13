@@ -48,6 +48,17 @@ test('processor acquisitions preserve alternate grains, output quantity, and gen
   assert.ok(findTargets(data,'millstone bread').some(x=>x.id==='thing:dough_bread'));
 });
 
+test('processor methods link only documented fixed-map station placements', () => {
+  const [ingot]=visibleMethods(data,'thing:ingot');
+  assert.deepEqual(ingot.stationSites,['zone:derphy','zone:lumiest','zone:noyel']);
+  const [dough]=visibleMethods(data,'thing:dough_bread');
+  assert.deepEqual(dough.stationSites,['zone:derphy','zone:foxtown','zone:lumiest','zone:noyel']);
+  const noyel=data.database['zone:noyel'].stations;
+  assert.equal(noyel.find(x=>x.item==='thing:anvil').count,2);
+  assert.ok(noyel.every(x=>data.records[x.item]));
+  assert.match(data.database['zone:noyel'].stationMap.sha256,/^[a-f0-9]{64}$/);
+});
+
 test('ore aliases resolve without conflating obsidian variants or item and vein IDs', () => {
   const [ore] = findTargets(data, 'godbane');
   assert.equal(ore.id, 'material:55');

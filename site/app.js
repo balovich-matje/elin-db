@@ -433,6 +433,13 @@ function farmDetail(target) {
     else if (method.kind === "processor") card.append(evidence(method.evidence,"Pinned processor row"),el("span"," · "));
     else if (method.evidence.kind === "community") card.append(evidence(method.evidence, "Community report on Steam"));
     else card.append(el("p", `Code-derived, not playtested: ${method.evidence.symbols.join("; ")}`, { class: "small" }));
+    if (method.stationSites?.length) {
+      const sites=el("ul");
+      for(const id of method.stationSites) {
+        const row=el("li");row.append(link(getEntry(data,id).name,databaseLink(id,"location")));sites.append(row);
+      }
+      card.append(el("h4","Stations on fixed maps"),sites);
+    }
     for (const ref of method.references ?? []) card.append(evidence(ref, `${ref.table} · ${ref.key}`), el("span", " "));
     box.append(card);
   }
@@ -1692,6 +1699,13 @@ function renderDatabase(route) {
         page.append(el("p", entry.locationType === "Random Nefia type"
           ? "This is a procedural dungeon type, not a fixed map location. Source level is not a minimum danger or entry threshold."
           : "Source level is a snapshot field, not a floor-by-floor danger rating or entry requirement."));
+      }
+      if (entry.stations?.length) {
+        const routes={"thing:millstone":"thing:dough_bread","thing:smelter":"thing:ingot"};
+        page.append(el("h2","Stations on the fixed map"),resultFacts(entry.stations.map(({item,count})=>{
+          const label=`${name(item)} × ${count}`;
+          return [label,routes[item]?link("See processing route →",`#${new URLSearchParams({view:"farm",q:routes[item]})}`):"Placed station"];
+        })),el("p",`Verified in ${entry.stationMap.map}. Ownership, access, and changes in your save can affect use. This is not a full list of town services.`,{class:"small muted"}));
       }
       if (entry.kind === "plant") page.append(el("p", "This is a map object, not the item in your pack. The base harvest field is not a player skill threshold or a yield guarantee."));
       if (entry.kind === "material") page.append(el("p", "Material tier and hardness are source values, not mining level or a promise of availability."));
