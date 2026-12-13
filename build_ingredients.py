@@ -829,6 +829,12 @@ def build_resource_entries(things, farm_targets, snapshot_dir):
         for related in entry.get("related", []):
             if entries[related]["kind"] == "resource":
                 entries[related].setdefault("related", []).append(entry_id)
+    # Classify loose harvests for browsing after linking the underlying item forms.
+    # Keep generic multi-material fiber and FoodMeat out of the botanical category.
+    botanical = (outputs | {"grass"}) - {"fiber", "dattamono"}
+    for key in botanical:
+        item = entries[f"thing:{key}"]
+        item.update(kind="plant", category="Harvested items")
     return entries
 
 
@@ -905,7 +911,10 @@ def expand_farm(farm, database, crafting, things, records, snapshot_dir):
     for key, entry in database.items():
         if entry["kind"] not in {"gear", "creature", "material", "resource", "plant"}:
             continue
-        targets.setdefault(key, {field: entry[field] for field in ("name","nameJa","kind","aliases","evidence")})
+        target = {field: entry[field] for field in ("name","nameJa","kind","aliases","evidence")}
+        if entry["kind"] == "plant" and key.startswith("thing:"):
+            target["kind"] = "resource"  # An inventory item, not a plant object to locate.
+        targets.setdefault(key, target)
         entry["farmTarget"] = key
         if entry["kind"] == "material":
             targets[key].update(tier=entry["tier"],hardness=entry["hardness"],form=entry["related"][0])

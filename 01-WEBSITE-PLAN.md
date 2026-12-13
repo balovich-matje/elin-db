@@ -102,6 +102,24 @@ Each published record gets a stable URL keyed by entity type and source ID, Engl
 | Recipes, dishes, ingredients, furniture, tools and stations | Reverse links: made at / produced by / used in / can dismantle into. Stations are first-class records: a player without an oven may just need the nearest accessible one. |
 | Later additions | Skills and feats (link to affected tools), quests and unlocks, merchants, factions/guilds and status effects. Add only when the records answer a player question. |
 
+### Completion audit — pinned Stable EA 23.362 Patch 1
+
+Plants & fungi now groups 65 map objects with 42 separate inventory records under **Harvested items**. Twelve generic or non-botanical loose resources remain. IDs and Farm Picker object/item distinctions are unchanged. Offline fixture, 97 Node + 5 Python checks, and 390px directory → Harvested items → wheat passed.
+
+| Pinned table | Rows directly represented by DB pages | Raw rows (includes internal or out-of-scope records) |
+|---|---:|---:|
+| Items (`things`) | 295 | 2,640 |
+| Characters (`charas`) | 326 | 606 |
+| Map objects (`objs`) | 65 | 153 |
+| Zones (`zones`) | 22 | 104 |
+| Materials / gods | 115 / 13 | 115 / 13 |
+
+Counts are matched by source ID and do not measure verified gameplay mechanics. Other tables are not directly comparable: elements include attributes, skills, spells and abilities, but also feats, resists and internal values; status effects, jobs, races and processor recipes need their own coverage inventory. Currently 298 crafting recipes, 75 dishes plus 2 processor recipes, 3 cooking calculators and 796 Farm Picker targets; only 12 targets have explicit acquisition method cards, not counting generic vein eligibility.
+
+**NEXT — define and measure coverage, then import in batches:** generate a repeatable, build-pinned report of every table and ID as published, intentionally excluded (developer, placeholder, duplicate or non-player-facing), or missing. Start with item families (furniture, tools, food/drinks, fish, books, seeds, resources and stations), then characters, zones and map objects. Add first-class quests, shops/trainers, jobs/races, feats and status effects as appropriate. Do not equate imported names with finished pages: track acquisition, uses, cross-links, spawn/harvest constraints, spoilers, and source evidence separately.
+
+**Release finish line:** complete the original tool contracts below (including validated furniture prefix odds, full cooking outcomes and comparable Farm Picker routes); finish vetted tips and conversion guides and expand cooking trees; ship a tested patch/rebuild workflow and check mobile, keyboard use and public asset exclusions. Keep procedurally generated combinations as rules and calculators, not billions of rows. A new Stable version starts a new coverage comparison rather than silently invalidating the old one.
+
 ## 2. Tools — contracts and acceptance tests
 
 ### Crafting assistant

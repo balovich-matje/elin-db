@@ -1717,9 +1717,9 @@ function renderDatabase(route) {
           return [label,route];
         })),el("p",`Verified in ${entry.stationMap.map}. Ownership, access, and changes in your save can affect use. This is not a full list of town services.`,{class:"small muted"}));
       }
-      if (entry.kind === "plant") page.append(el("p", "This is a map object, not the item in your pack. The base harvest field is not a player skill threshold or a yield guarantee."));
+      if (entry.kind === "plant" && entry.id.startsWith("obj:")) page.append(el("p", "This is a map object, not the item in your pack. The base harvest field is not a player skill threshold or a yield guarantee."));
       if (entry.kind === "material") page.append(el("p", "Material tier and hardness are source values, not mining level or a promise of availability."));
-      if (entry.kind === "resource" && entry.id === "thing:wheat") {
+      if (entry.id === "thing:wheat") {
         page.append(link("Wheat acquisition and cooking notes", "#dish=recipe%3A734&ingredient=thing%3Awheat"));
       }
       if (entry.related?.length) {

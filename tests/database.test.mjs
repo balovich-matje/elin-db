@@ -214,18 +214,22 @@ test('locations and gods use pinned records without turning row levels into gate
 });
 
 test('map plants, loose resources, and materials keep distinct identities and links', () => {
-  const wheat = findEntries(data, 'wheat', 'plant')[0];
+  const wheat = findEntries(data, 'wheat', 'plant').find(e=>e.id.startsWith('obj:'));
   assert.equal(wheat.id, 'obj:35');
   assert.deepEqual(wheat.related, ['thing:wheat']);
   assert.equal(wheat.harvestField, 'gathering,1');
-  assert.equal(getEntry(data, 'thing:wheat').kind, 'resource');
+  assert.equal(getEntry(data, 'thing:wheat').kind, 'plant');
+  assert.equal(getEntry(data, 'thing:wheat').category, 'Harvested items');
   assert.equal(getEntry(data, 'obj:88').related[0], 'thing:rice_plant');
   assert.deepEqual(getEntry(data, 'obj:58').related, ['thing:log', 'material:1']);
   const [obsidian] = findEntries(data, 'godbane', 'material');
   assert.equal(obsidian.id, 'material:55');
   assert.deepEqual(obsidian.related, ['thing:ore']);
   assert.equal(findEntries(data,'','material').length,115);
-  assert.equal(findEntries(data,'','plant').length,65);
+  assert.equal(findEntries(data,'','plant').filter(e=>e.id.startsWith('obj:')).length,65);
+  for(const id of ['apple','mushroom','flower','log','grass']) assert.equal(getEntry(data,`thing:${id}`).kind,'plant');
+  for(const id of ['ore','ingot','bone','fiber','dattamono']) assert.equal(getEntry(data,`thing:${id}`).kind,'resource');
+  assert.equal(data.farm.targets['thing:wheat'].kind,'resource');
   assert.deepEqual(getEntry(data,'obj:49').related,['thing:apple','material:96']);
   assert.ok(getEntry(data,'thing:apple').related.includes('obj:49'));
   assert.deepEqual(getEntry(data,'obj:5').related,[]);
