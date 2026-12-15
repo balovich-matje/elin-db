@@ -39,6 +39,17 @@ test('harvest forecast counts total loss at day five and each soil threshold',as
   }
 });
 
+test('removal routes cover Weed Stew inputs and override misleading seaweed and flower tiles',()=>{
+  const removal=item=>visibleMethods(data,'thing:'+item,{repeatableOnly:true}).filter(m=>m.kind==='removal');
+  assert.deepEqual(removal('pasture').map(m=>m.plant).sort(),['obj:105','obj:108']);
+  assert.ok(removal('grass').some(m=>m.plant==='obj:5'));
+  assert.equal(removal('seaweed2')[0]?.plant,'obj:137');
+  assert.equal(removal('seaweed').length,0);
+  assert.equal(removal('flower_white').length,2);
+  assert.match(removal('herb_red')[0].details[0],/stages 2 and 3/);
+  assert.equal(data.database['thing:seaweed2'].farmTarget,'thing:seaweed2');
+});
+
 test('dish search can hand off an ore query without exposing spoilers', () => {
   const link = farmSearchLink(data, ' godbane ');
   assert.deepEqual(Object.fromEntries(new URLSearchParams(link.slice(1))), {view:'farm', q:'godbane'});

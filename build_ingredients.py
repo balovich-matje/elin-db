@@ -421,6 +421,15 @@ def build(snapshot_dir=None):
             title='Seed roll from '+plant_name,
             details=['Removing the plant can trigger a seed roll. Picking its produce alone does not make this roll.'])]
         growth = plant['_growth'].split(',')
+        removal = removal_output(growth)
+        if removal:
+            product, details = removal
+            database[product]['farmTarget'] = product
+            database[obj]['harvestProduct'] = product
+            farm['targets'].setdefault(product, {k: database[product][k] for k in ('kind','name','nameJa','aliases','evidence')})
+            farm['methods'].setdefault(product, []).append(dict(route, kind='removal',
+                title=f"Remove {plant_name} (plant {plant['id']})", details=details))
+            continue
         if len(growth) < 5 or growth[0] not in {'Tree','Crop','Berry','Rice','Wheat','Cactus'}:
             continue
         product = 'thing:'+growth[3]
@@ -984,6 +993,24 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
                              "extraSeasoning": [ref for ref in extra if ref]+["manual"] if extra else [],
                              "noFail": "no_fail" in row["tag"].split(","), "bonusNutrition": 6 if key=="zassouni" else 0}
     return atlas, calculators
+
+
+def removal_output(growth):
+    """Pinned GrowSystem subclass overrides; not ordinary pickable produce."""
+    soil = 'From day 5, exceeding soil capacity can cancel the entire drop before the final quantity is applied.'
+    if growth[0] in {'Flower','SunFlower','Rose','Herb'}:
+        return 'thing:'+growth[3], [
+            'Remove a grown or mature plant (stages 2 and 3) for one item. A separate 50% roll can also give grass.', soil]
+    if growth[0] == 'Weed':
+        return 'thing:grass', ['Remove this weed for grass. The grass roll is separate from the seed roll.']
+    if growth[0] == 'Pasture':
+        return 'thing:pasture', [
+            'Remove a living plant after stage 0. Base yield is 1 at stage 1, 1–2 at stage 2 and 1–3 at stage 3.',
+            'A planted seed above +1 can add more outside user maps.', soil]
+    if growth[0] == 'Seaweed':
+        return 'thing:seaweed2', [
+            'Grow underwater without sunlight. Remove before withering for 1–2 at stage 1, 2–5 at stage 2 or 2–7 at stage 3.', soil]
+    return None
 
 
 def expand_farm(farm, database, crafting, things, records, snapshot_dir):

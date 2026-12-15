@@ -24,6 +24,8 @@
 
 ### Stable manual harvesting
 
+- Removal is not picking. GrowSystemFlower and Herb.OnMineObj call PopHarvest at GrowSystemPlant stages 2 and 3, with grass rolled separately. SunFlower and Rose inherit Flower. Weed directly requests grass. Pasture uses 1 + rnd(stage) before possible seed bonus; Seaweed overrides the field to seaweed2, 1 + rnd(2 × stage) + one at stage ≥ 2. Both exclude stage zero and withered plants. PopHarvest tests soil spoilage before applying positive quantity overrides.
+
 - GrowSystem sets harvest stages from nonzero harvest tiles. Restrict ordinary produce to Crop, Wheat, Rice, Berry, Tree and Cactus with literal growth[3] and positive growth[4]. PopHarvest rolls 1 through growth[4]; from day 5 with positive excess soil cost subtract a uniform integer from 0 through 1 + floor(excess/20), losing nonpositive results. Exclude automatic TryPick and explicit quantity overrides.
 - GrowSystem.PopMineObj calls TryPopSeed separately from picking produce. For seed-tagged objects on eligible maps, manual success requires rnd((field ? 400 : 1000) + 10 × excess, bound divided by five if withered) < rnd(source.chance). Both bounds exclusive. TraitSeed.MakeSeed(Cell) uses cell.sourceObj. This is not a guarantee of a particular removal action, wild location, or enhancement.
 
