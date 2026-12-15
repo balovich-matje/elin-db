@@ -2,7 +2,7 @@ import { defaults, calculate, encode, decode, cookingSlots } from "./cooking.mjs
 
 import { findRecipes, enhancementOdds, craftQuality, harvestCheck, splitLog } from "./crafting.mjs";
 
-import { findTargets, visibleMethods, rateText, farmSearchLink, veinSelection } from "./farm.mjs";
+import { findTargets, visibleMethods, rateText, farmSearchLink, veinSelection, cropYield, seedOdds } from "./farm.mjs";
 
 import {listGuides, guideSections} from "./guides.mjs";
 
@@ -113,7 +113,9 @@ function acquisition(item) {
     area.append(el("h3", name(processor.station)), el("p", `Process ${inputs.map(text => text.includes(" or ") ? `(${text})` : text).join(" + ")}.`),
       evidence(processor.evidence, "Pinned processor recipe"));
   }
-  if (!methods.length && !processor) area.append(el("p", "No specific acquisition method verified here."));
+  const harvests=visibleMethods(data,item).filter(m=>m.kind==="harvest");
+  for(const m of harvests) area.append(el("h3",m.title),el("p",m.details[0].split(". ")[0]+"."));
+  if (!methods.length && !processor && !harvests.length) area.append(el("p", "No specific acquisition method verified here."));
   if (getEntry(data,item)) area.append(link("Open database entry →",databaseLink(item)));
   if (Object.hasOwn(data.farm.targets,item)) area.append(el("span"," · "),link("Open in Farm Picker →",`#${new URLSearchParams({view:"farm",q:item})}`));
   for (const method of methods) {
@@ -442,16 +444,38 @@ function farmDetail(target) {
         ["Earliest eligible danger",r.firstEligible??"Not in the generic roll"]]),
         el("p","This applies only to procedural maps that run the generic vein pass. It does not rule out fixed placements or other sources.",{class:"small"})];
     },["The ore/gem branch is already chosen. Roll three nested uniform integers starting from floor(danger/10)+2. Clamp the final tier to at most 4 and at least 0, 1 from danger 25, or 2 from danger 60. Then select using the pinned material weights within that group and tier."]));
-  const methodNames = { gather:"Gathering route", processor:"Processor recipe", directCraft:"Direct recipe", procedural: "Procedural vein", access: "Access warning", habitat: "Habitat report", craft: "Crafting outcome" };
+  const methodNames = { harvest:"Ripe produce", seedRoll:"Seed recovery", gather:"Gathering route", processor:"Processor recipe", directCraft:"Direct recipe", procedural: "Procedural vein", access: "Access warning", habitat: "Habitat report", craft: "Crafting outcome" };
   for (const method of methods) {
     const card = el("section", null, { class: "farm-method" });
     card.append(el("p", methodNames[method.kind], { class: "eyebrow" }), el("h3", method.title));
     if (method.kind === "processor") {
       card.append(el("p", `Output per recipe: ${method.outputQuantity} × ${target.name}`, {class:"small"}));
-    } else if (method.kind !== "access") {
+    } else if (method.kind !== "access" && !method.plant) {
       card.append(el("p", `Repeatability: ${method.repeatability} · Acquisition rate: ${rateText(method.rate)}`, { class: "small" }));
     }
     for (const text of method.details) card.append(el("p", text));
+    if(method.plant) {
+      const refs=el("p");
+      refs.append(link(getEntry(data,method.plant).name,databaseLink(method.plant)));
+      if(method.yieldMax) refs.append(" · ",link("Seed recovery →",farmSearchLink(data,method.seed)));
+      else {
+        const product=getEntry(data,method.plant).harvestProduct;
+        if(product) refs.append(" · ",link(`Harvest ${getEntry(data,product).name} →`,farmSearchLink(data,product)));
+      }
+      card.append(refs,evidence(method.evidence,"Stable plant record"));
+      const excess=["Soil cost above capacity",0];
+      if(method.yieldMax) card.append(mechanicsPanel("Manual harvest",
+        `Base yield: ${method.yieldMax===1?1:`1–${method.yieldMax}`} per ripe plant. Excess soil cost can spoil the harvest from day 5.`,
+        {day:["Game day",5,1,100000],excess},values=>{
+          const r=cropYield(method.yieldMax,values);
+          return [resultFacts([["Average items per plant",r.mean.toFixed(2)],["Chance of no produce",percent(r.loss)]])];
+        },["GrowSystem.PopHarvest rolls the base yield uniformly. From day 5, if over capacity, subtract a uniform roll from 0 to 1 + floor(excess / 20). Zero or less gives nothing. Excludes automatic collection."]));
+      else card.append(mechanicsPanel("Manual seed roll",
+        "Per eligible roll, not a seed upgrade or wild spawn chance. Excludes automatic farming and maps with rewards disabled.",
+        {excess,field:["Farm field",true],withered:["Withered plant",false]},
+        values=>[resultFacts([["Seed chance",percent(seedOdds(method.seedChance,values))]])],
+        [`GrowSystem.TryPopSeed: start with 400 on a field or 1,000 elsewhere. Add 10 per excess soil point, then divide by 5 if withered. A roll from zero to one below this bound must be strictly lower than an independent roll from 0 to ${method.seedChance-1}.`]));
+    }
     if(method.hugeRock) card.append(mechanicsPanel("Huge rock mining check",
       "For a normal pickaxe at full efficiency. Iron starts at 56 hardness. Use effective tool power for an upgraded pickaxe.",
       {skill:["Mining skill",30,0,10000],toolHardness:["Pickaxe power",56,0,10000]},({skill,toolHardness})=>{
@@ -473,6 +497,7 @@ function farmDetail(target) {
       }
       card.append(inputs);
     }
+    if (method.plant) { box.append(card); continue; }
     if (method.kind === "directCraft") card.append(evidence(method.evidence,"Pinned recipe row"),el("span"," · "),
       link("Open in Crafting Assistant →",`#${new URLSearchParams({view:"crafting",q:target.id.split(":").at(-1),recipe:target.id.replace("thing:","recipe:")})}`));
     else if (method.kind === "processor") {
@@ -1937,6 +1962,9 @@ function renderDatabase(route) {
         }
       }
       if (entry.farmTarget) {
+        for(const m of visibleMethods(data,entry.farmTarget).filter(m=>m.kind==="harvest")) {
+          page.append(el("h2",m.title),link(getEntry(data,m.seed).name,databaseLink(m.seed)),el("span"," · "));
+        }
         const routes=visibleMethods(data,entry.farmTarget).filter(m=>m.kind==="gather");
         if(routes.length) {
           page.append(el("h2","Where to gather"));

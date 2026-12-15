@@ -5,6 +5,40 @@ import {findTargets, visibleMethods, rateText, farmSearchLink} from '../site/far
 
 const data = JSON.parse(readFileSync(new URL('../data/local/ingredients.json', import.meta.url)));
 
+test('harvest routes join inventory to plants and seed variants without assuming a location',()=>{
+  for(const [item,id,max] of [['apple',49,3],['wheat',35,2],['cabbage',38,3],['tomato',39,4]]) {
+    const m=visibleMethods(data,'thing:'+item,{repeatableOnly:true}).find(m=>m.plant==='obj:'+id);
+    assert.equal(m?.yieldMax,max);
+    assert.equal(m.seed,'seed:'+id);
+    assert.equal(data.database[m.seed].seedOf,m.plant);
+    assert.equal(m.rate,null);
+    assert.ok(visibleMethods(data,m.seed).some(r=>r.seedChance===100));
+  }
+  assert.ok(!visibleMethods(data,'thing:seaweed').some(m=>m.yieldMax));
+});
+
+test('manual seed odds count strict wins including withered field and excess soil',async()=>{
+  const {seedOdds}=await import('../site/farm.mjs');
+  assert.equal(typeof seedOdds,'function');
+  for(const field of [false,true]) for(const withered of [false,true]) for(const excess of [0,1,25]) {
+    const n=((field?400:1000)+10*excess)/(withered?5:1);
+    let wins=0;
+    for(let i=0;i<n;i++) for(let j=0;j<100;j++) if(i<j) wins++;
+    assert.equal(seedOdds(100,{excess,field,withered}),wins/(100*n));
+  }
+  assert.deepEqual(findTargets(data,'seed:1').map(t=>t.id),['seed:1']);
+});
+
+test('harvest forecast counts total loss at day five and each soil threshold',async()=>{
+  const {cropYield}=await import('../site/farm.mjs');
+  assert.equal(typeof cropYield,'function');
+  for(const max of [1,2,3,4]) for(const day of [4,5]) for(const excess of [0,1,19,20,200]) {
+    const pool=[];
+    for(let i=1;i<=max;i++) for(let j=0;j<(day>=5 && excess>0?2+Math.floor(excess/20):1);j++) pool.push(Math.max(0,i-j));
+    assert.deepEqual(cropYield(max,{day,excess}),{mean:pool.reduce((a,b)=>a+b)/pool.length,loss:pool.filter(x=>!x).length/pool.length});
+  }
+});
+
 test('dish search can hand off an ore query without exposing spoilers', () => {
   const link = farmSearchLink(data, ' godbane ');
   assert.deepEqual(Object.fromEntries(new URLSearchParams(link.slice(1))), {view:'farm', q:'godbane'});

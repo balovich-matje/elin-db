@@ -412,6 +412,25 @@ def build(snapshot_dir=None):
                               seedOf=obj, category=plant['objType'].title()+' seeds',
                               randomSeed='rareSeed' not in tags and plant['alias']!='redpepper' and int(plant['chance'])>0,
                               evidence=evidence('objs.csv',plant['id']))
+        plant_name = database[obj]['name']
+        database[seed]['farmTarget'] = seed
+        farm['targets'][seed] = {k: database[seed][k] for k in ('kind','name','nameJa','aliases','evidence')}
+        route = dict(plant=obj, seed=seed, rate=None, repeatability='repeatable', spoiler=False,
+                     evidence=database[seed]['evidence'])
+        farm['methods'][seed] = [dict(route, kind='seedRoll', seedChance=int(plant['chance']),
+            title='Seed roll from '+plant_name,
+            details=['Removing the plant can trigger a seed roll. Picking its produce alone does not make this roll.'])]
+        growth = plant['_growth'].split(',')
+        if len(growth) < 5 or growth[0] not in {'Tree','Crop','Berry','Rice','Wheat','Cactus'}:
+            continue
+        product = 'thing:'+growth[3]
+        if not int(growth[2]) or product not in farm['targets'] or not growth[4].isdigit() or int(growth[4]) < 1:
+            continue
+        database[product]['farmTarget'] = product
+        database[obj]['harvestProduct'] = product
+        farm['methods'].setdefault(product, []).append(dict(route, kind='harvest', yieldMax=int(growth[4]),
+            title='Harvest from '+plant_name,
+            details=['Pick the ripe produce before removing the plant. Grow it from the linked seed or use an existing plant.']))
     feats = {r['alias']: 'element:'+r['id'] for r in tables['elements.csv'] if r['category']=='feat'}
     for race in tables['races.csv']:
         race_ref = 'race:'+race['id']

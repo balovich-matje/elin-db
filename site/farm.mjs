@@ -4,11 +4,30 @@ export function visibleMethods(data, id, {showSpoilers = false, repeatableOnly =
     (!repeatableOnly || method.repeatability === 'repeatable'));
 }
 
+export function cropYield(max,{day,excess}) {
+  const rolls=day>=5 && excess>0 ? 2+Math.floor(excess/20) : 1;
+  let total=0,lost=0;
+  for(let base=1;base<=max;base++) {
+    const kept=Math.min(rolls,base);
+    lost+=rolls-kept;
+    total+=kept*base-kept*(kept-1)/2;
+  }
+  return {mean:total/(max*rolls),loss:lost/(max*rolls)};
+}
+
+export function seedOdds(chance,{field,withered,excess}) {
+  const n=((field?400:1000)+10*excess)/(withered?5:1);
+  // For each possible second roll j, min(j,n) first rolls win.
+  const k=Math.min(n,chance);
+  return (k*(k-1)/2+(chance-k)*n)/(n*chance);
+}
+
 export function findTargets(data, query, filters = {}) {
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   return Object.entries(data.farm.targets).map(([id, target]) => ({id, ...target})).filter(target => {
     const methods = visibleMethods(data, target.id, filters);
     if (filters.repeatableOnly && !methods.length) return false;
+    if(terms.length===1 && Object.hasOwn(data.farm.targets,terms[0])) return target.id===terms[0];
     const words = [target.id, target.name, target.nameJa, target.kind, ...target.aliases,
       ...methods.flatMap(method => [method.title, method.kind, data.records[method.place]?.name,
         data.records[method.station]?.name])];
