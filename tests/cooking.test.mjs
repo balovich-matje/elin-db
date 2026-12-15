@@ -17,6 +17,7 @@ test('all atlas dishes accept user-supplied ingredient values without inventing 
     assert.deepEqual(decode(data,encode(data,state,dish),dish),state);
   }
   const fish=defaults(data,'recipe:109');
+  fish.slots[0].item='manual';
   assert.equal(calculate(data,fish,'recipe:109').nutrition,null);
   fish.slots[0].raw=15;
   assert.equal(calculate(data,fish,'recipe:109').nutrition,20);
@@ -26,10 +27,29 @@ test('all atlas dishes accept user-supplied ingredient values without inventing 
   assert.equal(calculate(data,stew,'recipe:zassouni').nutrition,20);
 });
 
+test('verified origins and nonfood pebbles cover all regular slots',()=>{
+  assert.ok(cookingSlots(data,'recipe:105',0)[1].options.includes('thing:_milk'));
+  const fish=cookingSlots(data,'recipe:109',0)[0];
+  assert.ok(fish.options.includes('thing:62'));
+  assert.ok(!fish.options.includes('thing:apple'));
+  const missing=[];
+  for(const dish of Object.keys(data.cooking)) {
+    for(const slot of cookingSlots(data,dish,0)) {
+      if(!slot.options.some(x=>x!=='manual')) missing.push([dish,slot.raw]);
+      for(const ref of slot.options) if(ref!=='manual') {
+        assert.ok(Number.isInteger(data.records[ref].rawNutrition));
+        if(slot.amounts) assert.ok(slot.amounts[ref]>0);
+      }
+    }
+  }
+  assert.deepEqual(missing,[]);
+  assert.equal(data.records['thing:stone'].rawNutrition,0);
+});
+
 test('weed stew offers real alternatives and an optional herb',()=>{
   const dish='recipe:zassouni', [base,herb]=cookingSlots(data,dish,0);
   assert.deepEqual(base.options,['thing:grass','thing:pasture','manual']);
-  assert.deepEqual(base.amounts,{'thing:grass':5,'thing:pasture':1});
+  assert.deepEqual(base.amounts,{'thing:grass':5,'thing:pasture':5});
   assert.ok(herb.options.includes('thing:herb_red'));
   const state=defaults(data,dish);
   assert.equal(calculate(data,state,dish).nutrition,11);

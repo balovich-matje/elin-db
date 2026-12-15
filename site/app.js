@@ -1,6 +1,6 @@
 import { defaults, calculate, encode, decode, cookingSlots } from "./cooking.mjs";
 
-import { findRecipes, enhancementFixture, craftQuality, harvestCheck, splitLog } from "./crafting.mjs";
+import { findRecipes, enhancementOdds, craftQuality, harvestCheck, splitLog } from "./crafting.mjs";
 
 import { findTargets, visibleMethods, rateText, farmSearchLink, veinSelection } from "./farm.mjs";
 
@@ -154,11 +154,17 @@ function slotsFor(dish, recipe, path = "dish") {
     const label = slot.optional ? "Optional" : "Required";
     const fallback = slot.match ? name(`thing:${slot.match.id}`) : "Ingredient";
     li.append(el("span", options.length ? `${label}${slot.amounts?"":` · ${slot.quantity}`}${options.length > 1 ? " · choose one" : ""}` : `${label} · ${fallback}`, { class: "badge" }));
+    let more;
+    if(options.length>4) {
+      more=el("details",null,{class:"ingredient-options"});
+      more.append(el("summary",`Other ingredients (${options.length-2})`));
+    }
     options.forEach((item, j) => {
+      const container=more && j>=2?more:li;
       const itemPath = `${slotPath}-${j}`;
       const option=choice(dish,item,itemPath);
       if(slot.amounts) option.querySelector("a").prepend(`${slot.amounts[item]} × `);
-      li.append(option);
+      container.append(option);
       const processor = Object.entries(data.recipes).find(([key, r]) => key.startsWith("processor:") && r.output === item);
       if (!processor || path !== "dish") return;
       const [, nested] = processor;
@@ -166,8 +172,10 @@ function slotsFor(dish, recipe, path = "dish") {
       branch.open = scope.branches.has(itemPath);
       branch.append(el("summary", `Make ${name(item)} at a ${name(nested.station)}`), slotsFor(dish, nested, itemPath));
       branch.addEventListener("toggle", () => { if (branch.open) scope.branches.add(itemPath); else scope.branches.delete(itemPath); });
-      li.append(branch);
+      container.append(branch);
+      if(more && container===more && branch.open) more.open=true;
     });
+    if(more) li.append(more);
     if (!options.length) li.append(el("p", `Source requirement: ${slot.raw}. Eligible choices not yet catalogued.`, { class: "small" }));
     list.append(li);
   });
@@ -199,7 +207,7 @@ function cookingEditor(dish,saved) {
       output.replaceChildren(el("h3", "Code-derived result"),
         el("p", result.nutrition===null?"Enter raw nutrition for each manual ingredient to see the total.":`Nutrition if successful: ${result.nutrition}`),
         el("p", `Failure roll: ${(result.failure * 100).toFixed(2)}%`),
-        el("p", `Modeled raw trait contributions: ${Object.entries(result.mainTraitContributions).map(([k, v]) => `${k} +${v}`).join(" · ") || "None"}`),
+        el("p", `Modeled raw trait contributions: ${Object.entries(result.mainTraitContributions).map(([k, v]) => `${k} ${v>0?"+":""}${v}`).join(" · ") || "None"}`),
         el("p", result.spoiled ? "A successful dish spoils with these inputs." : "No decayed ingredients selected."),
         el("p", "Not calculated: final trait tooltip, quality, ingredient tier effects and failed-dish stats.", { class: "muted small" }));
       const url = new URL(location.href);
@@ -269,7 +277,7 @@ function cookingEditor(dish,saved) {
   }
   drawSlots();
   area.append(el("h2", `Cooking calculator · ${name(data.recipes[dish].output)}`, { id: "cook-title" }),
-    el("p", "Use one in-game nutrition value per occupied slot. Manual inputs do not validate substitutions or include traits. Creative Cooking and final trait scaling are not modeled.", { class: "muted small" }));
+    el("p", "Uses base nutrition. Override it for modified ingredients. Manual entries omit traits. Creative Cooking and final trait scaling are not modeled.", { class: "muted small" }));
   if (inputError) area.append(el("p", inputError, { role: "alert" }));
   area.append(form, output, showShare, shareArea);
   update();
@@ -304,34 +312,7 @@ function craftDetail(recipe) {
     }
     box.append(el("h3","Stations on fixed maps"),sites);
   }
-  if (recipe.output !== "thing:734") box.append(craftQualityPanel(recipe.recipeLevel));
-  if (!recipe.categoryAllowsEnhancement) {
-    box.append(el("p", "Not eligible for the furniture enhancement branch.", { class: "small" }));
-  } else {
-    box.append(el("p", "Final furniture prefix odds are not verified. Item rarity and crafting quality are separate from furniture enhancement.", { class: "small" }));
-    const fixture = enhancementFixture(recipe, 10);
-    if (fixture) {
-      const details = el("details", null, { class: "craft-fixture" });
-      const table = el("table");
-      table.append(el("caption", "Exact shares of the isolated roll"));
-      const header = el("tr");
-      for (const text of ["Branch outcome", "Share of rolls"]) header.append(el("th", text, { scope: "col" }));
-      const head = el("thead");
-      head.append(header);
-      table.append(head);
-      const body = el("tbody");
-      for (const [level, count] of Object.entries(fixture.counts)) {
-        const row = el("tr");
-        row.append(el("th", level === "0" ? "No enhancement" : `+${level} enhancement`, { scope: "row" }),
-          el("td", `${count} / ${fixture.denominator}`));
-        body.append(row);
-      }
-      table.append(body);
-      details.append(el("summary", "Inspect the bed enhancement roll (+10 quality bonus)"),
-        el("p", "This models one code branch assuming a +10 quality bonus, initial enhancement zero, below-artifact rarity and no later overrides. These are not final bed odds or tooltip prefix probabilities."), table);
-      box.append(details);
-    }
-  }
+  if (recipe.output !== "thing:734") box.append(craftQualityPanel(recipe.recipeLevel,recipe));
   return box;
 }
 
@@ -1342,16 +1323,44 @@ function resultFacts(rows) {
   return dl;
 }
 
-function craftQualityPanel(difficulty) {
+function craftOddsView(recipe,bonus) {
+  const odds=enhancementOdds(recipe,bonus);
+  if (!odds) {
+    const reason={artifact:"Fixed Artifact rarity overrides the normal craft roll.",
+      category:"This item category does not roll furniture prefixes.",
+      static:"This recipe skips the quality roll.",
+      ordinary:`Reach ${recipe.recipeLevel} effective skill for a positive quality bonus. A normal craft with zero bonus skips the roll.`};
+    return el("p",`No roll · ${reason[recipe.enhancementRule]}`);
+  }
+  const section=el("div",null,{class:"craft-fixture"});
+  const table=el("table"), header=el("tr"), body=el("tbody"), head=el("thead");
+  for(const label of ["Enhancement","Chance","Exact share"]) header.append(el("th",label,{scope:"col"}));
+  head.append(header);
+  table.append(el("caption","Furniture roll at creation"),head,body);
+  for(const [level,count] of Object.entries(odds.counts)) {
+    const row=el("tr");
+    const prefix=data.furniturePrefixes?.[Number(level)-1];
+    row.append(el("th",level==="0"?"None":`+${level}${prefix?" · "+prefix:""}`,{scope:"row"}),
+      el("td",percent(count/odds.denominator)),el("td",`${count}/${odds.denominator}`));
+    body.append(row);
+  }
+  section.append(table,el("p",bonus<0?"Below difficulty by at least 5: a Crude craft can still roll +1.":
+    bonus>=60?"At the cap: more skill or familiarity won’t improve this roll.":"A higher bonus improves the possible levels, not the chance of rolling one."));
+  return section;
+}
+function craftQualityPanel(difficulty,recipe) {
   const fields = {skill:["Effective crafting skill",difficulty ?? 20, -100], familiarity:["Known recipe level (familiarity)",1]};
   if (difficulty == null) {
     fields.difficulty = ["Recipe difficulty",20];
     fields.staticLevel = ["Recipe uses static levels",false];
   }
-  return mechanicsPanel("Craft quality calculator", "Your effective skill is compared with the recipe’s difficulty. Your familiarity with that recipe is a separate value. This shows the quality bonus before item creation, not the finished item’s rarity or prefix.",fields,
-    values=>{const target=difficulty??values.difficulty, bonus=craftQuality({...values,difficulty:target});
-      return [resultFacts([["Effective skill minus recipe difficulty",values.skill-target],["Craft quality bonus",`${bonus>0?"+":""}${bonus}`]])];},
-    ["Static-level recipes return zero. Otherwise, a skill deficit of 1–4 returns zero; a deficit of 5 or more gives −10 × (deficit − 4), regardless of familiarity.","At or above difficulty, start with the skill surplus. Apply up to 10 curve steps at thresholds 10, 30, 50, and so on. If above the threshold, keep 80% of the excess, truncated; otherwise stop. Round the result down to a multiple of 10 and add 10. For positive familiarity, also add 10 × ⌊√(familiarity − 1)⌋.","Recipe data and the station determine which skill to use. The normal non-dish branch starts with Crude rarity when the quality bonus is negative, but exceptions and item generation can change the outcome. Dishes have their own failure check. Stable source: Recipe.GetQualityBonus / IsStaticLV, RecipeSource.GetReqSkill, RecipeCard.Craft."]);
+  const intro=recipe?"Enhancement is separate from rarity. Results refer to a newly crafted item before stacking or renaming.":"Compare your effective skill with recipe difficulty. The quality bonus is not an item rarity.";
+  return mechanicsPanel("Craft quality calculator",intro,fields,values=>{
+      const target=difficulty??values.difficulty, bonus=craftQuality({...values,difficulty:target});
+      const results=[resultFacts([["Skill above / below difficulty",values.skill-target],["Craft quality bonus",`${bonus>0?"+":""}${bonus}`]])];
+      if(recipe) results.push(craftOddsView(recipe,bonus));
+      return results;},
+    [...(recipe?.enhancementRule==="ordinary"?["Fresh item with zero initial enhancement. Positive bonuses: 1 in 6 rolls min(8, bonus ÷ 10 + 2) plus a random offset. Choose a width from 1 to 5 uniformly, then an integer from zero to width minus one uniformly. Negative bonuses: 1 in 6 followed by 1 in 3 for +1. Percentages rounded to two decimals. Stable: RecipeCard.Craft, Card.Create, Thing.OnCreate."]:[]),"Static-level recipes return zero. Otherwise, a skill deficit of 1–4 returns zero; a deficit of 5 or more gives −10 × (deficit − 4), regardless of familiarity.","At or above difficulty, start with the skill surplus. Apply up to 10 curve steps at thresholds 10, 30, 50, and so on. If above the threshold, keep 80% of the excess, truncated; otherwise stop. Round the result down to a multiple of 10 and add 10. For positive familiarity, also add 10 × ⌊√(familiarity − 1)⌋.","Recipe data and the station determine which skill to use. The normal non-dish branch starts with Crude rarity when the quality bonus is negative, but exceptions and item generation can change the outcome. Dishes have their own failure check. Stable source: Recipe.GetQualityBonus / IsStaticLV, RecipeSource.GetReqSkill, RecipeCard.Craft."]);
 }
 
 function harvestPanel(entry, alias) {
@@ -2283,7 +2292,7 @@ function render() {
   main.replaceChildren(el("p", "Cooking atlas / Dish", { class: "eyebrow" }), title,
     el("p", `Station: ${name(recipe.station)} · Recipe level: ${recipe.sourceLevel}`),
     el("h2", "Ingredients"), slotsFor(dish, recipe),
-    el("p", "Ingredient choices shown are examples, not exhaustive. Where a selection rule is not resolved, the source requirement is shown instead.", { class: "muted small" }),
+    el("p", "Ingredient choices cover documented examples, not every possible substitution.", { class: "muted small" }),
     evidence(recipe.evidence, "Pinned recipe data"),
     ...(recipe.slots.some(s=>s.match.id==="dough")?[el("span"," · "),evidence(data.origins["thing:dough_bread"].evidence,"Inferred dough origin")]:[]),
     ...(Object.hasOwn(data.cooking,dish)?[cookingEditor(dish,route.get("cook"))]:[el("p","Ingredient reference only. A calculator is not yet verified for this dish.",{class:"small"})]));

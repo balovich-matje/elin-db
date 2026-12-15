@@ -35,7 +35,8 @@ class IngredientTest(unittest.TestCase):
         pizza = data["recipes"]["recipe:734"]
         self.assertEqual(pizza["station"], "thing:oven")
         self.assertEqual([s["optional"] for s in pizza["slots"]], [False, True, True, True, True])
-        self.assertEqual(pizza["slots"][0]["documentedCandidates"], ["thing:dough_bread"])
+        self.assertEqual(pizza["slots"][0]["documentedCandidates"][0], "thing:dough_bread")
+        self.assertIn("thing:dough_cake", pizza["slots"][0]["documentedCandidates"])
         dough = data["recipes"]["processor:6"]
         self.assertEqual(dough["output"], "thing:dough_bread")
         self.assertEqual(dough["station"], "thing:millstone")

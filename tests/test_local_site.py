@@ -25,6 +25,10 @@ class LocalSiteTest(unittest.TestCase):
             self.assertEqual((out / "favicon.svg").read_bytes(), (ROOT / "site/favicon.svg").read_bytes())
             bundle = json.loads((out / "ingredients.json").read_text())
             self.assertIn("recipe:734", bundle["recipes"])
+            if os.environ.get("ELIN_SNAPSHOT_DIR"):
+                labels = bundle.get('furniturePrefixes', [])
+                self.assertEqual(len(labels), 12)
+                self.assertEqual((labels[2],labels[-1]), ('cool','godly'))
             from PIL import Image, ImageChops
             with Image.open(GAME / "Package/_Elona/Texture/objs_S.png") as atlas:
                 for key, tile in [("734", 3722), ("dough_bread", 3411), ("wheat", 3410),

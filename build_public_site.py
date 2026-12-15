@@ -9,7 +9,7 @@ from build_ingredients import build
 from build_local_site import ROOT, stage_frontend
 
 # These keys carry verbatim game prose or IDs for local-only art.
-LOCAL_FIELDS = {"description", "detail", "summary", "notes", "icon"}
+LOCAL_FIELDS = {"description", "detail", "summary", "notes", "icon", "furniturePrefixes"}
 FEEDBACK_URL = "https://github.com/balovich-matje/elin-db/issues/new"
 CTEXT = "Unofficial Elin reference · Local preview"
 

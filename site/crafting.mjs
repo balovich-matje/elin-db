@@ -15,16 +15,19 @@ export function findRecipes(data, query) {
   });
 }
 
-/** A code-branch fixture, not a prediction of final crafted-item odds. */
-export function enhancementFixture(recipe, qualityBonus) {
-  if (recipe.output !== 'thing:bed' || !recipe.categoryAllowsEnhancement || qualityBonus !== 10) return null;
-  // One of six gate results enters the branch. Inside: 3 + rnd(rnd(5)+1).
+/** Fresh, normal craft only. Null means no roll, not a failed draw. */
+export function enhancementOdds(recipe, qualityBonus) {
+  if (recipe.enhancementRule !== 'ordinary' || !Number.isSafeInteger(qualityBonus) ||
+      qualityBonus === 0 || qualityBonus % 10 !== 0) return null;
+  if (qualityBonus < 0) return {counts:{0:17,1:1},denominator:18};
+  const base = Math.min(qualityBonus / 10 + 2, 8);
+  // One of six gate results enters the branch. Inside: base + rnd(rnd(5)+1).
   // Sixty is divisible by every possible inner draw width, so counts are exact.
   const innerUnits = 60;
   const denominator = 6 * 5 * innerUnits;
   const counts = {0: 5 * 5 * innerUnits};
   for (let bound = 1; bound <= 5; bound++) {
-    for (let i = 0; i < bound; i++) counts[3 + i] = (counts[3 + i] ?? 0) + innerUnits / bound;
+    for (let i = 0; i < bound; i++) counts[base + i] = (counts[base + i] ?? 0) + innerUnits / bound;
   }
   return {denominator, counts};
 }

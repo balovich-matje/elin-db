@@ -7,7 +7,7 @@ from build_public_site import public_data, stage_public
 
 class PublicSiteTest(unittest.TestCase):
     def test_strips_nested_local_fields_but_preserves_game_facts(self):
-        source = {"database": {"thing:x": {"name": "x", "description": "local", "icon": "art",
+        source = {"furniturePrefixes": ["private"], "database": {"thing:x": {"name": "x", "description": "local", "icon": "art",
                                           "abilities": [{"detail": "local", "notes": ["local"], "baseCost": 2}]}}}
         self.assertEqual(public_data(source), {"database": {"thing:x": {
             "name": "x", "abilities": [{"notes": [], "baseCost": 2}]}}})

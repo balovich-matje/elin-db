@@ -1,6 +1,8 @@
 """Stage a local-only static site with selected tiles from the installed game."""
 
 import argparse
+import mmap
+import struct
 import json
 from pathlib import Path
 import shutil
@@ -8,6 +10,30 @@ import os
 
 ROOT = Path(__file__).resolve().parent
 TILES = {"734": 3722, "dough_bread": 3411, "wheat": 3410, "rice_plant": 3425, "yeast": 3416}
+
+
+def furniture_prefixes(game):
+    # Unity LangList row: aligned key, empty field, then JP and EN arrays.
+    marker = struct.pack('<I', 17) + b'quality_furniture' + bytes(7)
+    with (game / 'Elin_Data/sharedassets0.assets').open('rb') as stream, \
+            mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as asset:
+        start = asset.find(marker)
+        if start < 0:
+            return []
+        pos = start + len(marker)
+        names = []
+        for _ in range(2):
+            if asset[pos:pos+4] != struct.pack('<I', 12):
+                return []
+            pos += 4
+            names = []
+            for _ in range(12):
+                size = int.from_bytes(asset[pos:pos+4], 'little')
+                if not 0 < size <= 128:
+                    return []
+                names.append(asset[pos+4:pos+4+size].decode('utf-8'))
+                pos += 4 + ((size + 3) // 4) * 4
+        return names
 
 
 def stage(game, out):
@@ -51,6 +77,7 @@ def stage(game, out):
     if snapshot_dir := os.environ.get("ELIN_SNAPSHOT_DIR"):
         from local_sprites import stage_catalog
         stage_catalog(game, out, fixture, Path(snapshot_dir))
+        fixture['furniturePrefixes'] = furniture_prefixes(game)
         (out / "ingredients.json").write_text(json.dumps(fixture,ensure_ascii=False),encoding="utf-8")
     else:
         shutil.copyfile(fixture_path, out / "ingredients.json")

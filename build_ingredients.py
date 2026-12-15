@@ -360,6 +360,17 @@ def build(snapshot_dir=None):
             "skill": "handicraft", "recipeLevel": int(row["LV"]), "learning": "always_known", "slots": slots,
             "categoryAllowsEnhancement": False, "evidence": evidence("things.csv", key)}
     for recipe in crafting.values():
+        source = all_things[recipe["output"].removeprefix("thing:")]
+        if not recipe["categoryAllowsEnhancement"]:
+            rule = "category"
+        elif int(source["quality"]) >= 4:
+            rule = "artifact"
+        elif "static_craft" in source["tag"].split(",") or source["factory"] in {
+                "factory_floor", "factory_block", "factory_wall", "factory_platform"}:
+            rule = "static"
+        else:
+            rule = "ordinary"
+        recipe["enhancementRule"] = rule
         if recipe["station"] in station_sites:
             recipe["stationSites"] = station_sites[recipe["station"]]
     for processor in processors.values():
@@ -890,7 +901,8 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
 
     def nutrition(key):
         fields = dict((part.partition("/")[0], part.partition("/")[2]) for part in things[key]["elements"].split(",") if part)
-        n = fields.get("nutrition", "")
+        # Plain pebbles in yakiimo have no nutrition element, unlike food variants.
+        n = fields.get("nutrition", "0" if key == "stone" else "")
         if not n.isdigit():
             return 'thing:'+key if key in ('grass','pasture') and 'rawNutrition' in records.get('thing:'+key,{}) else None
         item = record(key)

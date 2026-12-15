@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {findRecipes, enhancementFixture} from '../site/crafting.mjs';
+import {findRecipes, enhancementOdds} from '../site/crafting.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../data/local/ingredients.json', import.meta.url)));
 
@@ -64,12 +64,37 @@ test('finds bed by name, localization, station, or ingredient without inventing 
   assert.equal(findRecipes(data, "carpenter's table").find(r => r.output === "thing:factory_wood").skill, "handicraft");
 });
 
+test('artifact quality overrides eligible categories at creation',()=>{
+  const recipes=Object.values(data.crafting);
+  assert.equal(recipes.filter(r=>r.enhancementRule==='ordinary').length,251);
+  for(const key of ['altar_chaos','xmas_tree']) assert.equal(data.crafting['recipe:'+key].enhancementRule,'artifact');
+  for(const key of ['bed','11']) assert.equal(data.crafting['recipe:'+key].enhancementRule,'ordinary');
+  assert.equal(data.crafting['recipe:hammer'].enhancementRule,'category');
+});
+
+test('craft enhancement odds follow deficit, familiarity and cap boundaries',()=>{
+  const roll=(key,bonus)=>enhancementOdds(data.crafting['recipe:'+key],bonus);
+  assert.equal(roll('11',0),null);
+  assert.equal(roll('xmas_tree',10),null);
+  assert.deepEqual(roll('11',-10),{counts:{0:17,1:1},denominator:18});
+  assert.deepEqual(roll('11',20).counts,{0:1500,4:137,5:77,6:47,7:27,8:12});
+  assert.deepEqual(roll('11',1000),roll('bed',60));
+  assert.equal(roll('11',60).counts[12],12);
+  for(const recipe of Object.values(data.crafting)) {
+    for(const bonus of [-100,-10,0,10,20,30,40,50,60,1000]) {
+      const odds=enhancementOdds(recipe,bonus);
+      if(recipe.enhancementRule!=='ordinary'||!bonus) assert.equal(odds,null);
+      else assert.equal(Object.values(odds.counts).reduce((a,b)=>a+b),odds.denominator);
+    }
+  }
+});
+
 test('scoped bed branch includes no enhancement and adds up exactly; pizza is ineligible', () => {
   const [bed] = findRecipes(data, 'bed');
-  const branch = enhancementFixture(bed, 10);
+  const branch = enhancementOdds(bed, 10);
   assert.equal(branch.denominator, 1800);
   assert.deepEqual(branch.counts, {0: 1500, 3: 137, 4: 77, 5: 47, 6: 27, 7: 12});
   assert.equal(Object.values(branch.counts).reduce((a,b) => a+b, 0), branch.denominator);
-  assert.equal(enhancementFixture(bed, 9), null);
-  assert.equal(enhancementFixture(findRecipes(data, 'pizza')[0], 10), null);
+  assert.equal(enhancementOdds(bed, 9), null);
+  assert.equal(enhancementOdds(findRecipes(data, 'pizza')[0], 10), null);
 });
