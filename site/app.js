@@ -182,6 +182,21 @@ function slotsFor(dish, recipe, path = "dish") {
   return list;
 }
 
+function cookingTraits(result) {
+  const box=el("section",null,{class:"meal-traits"});
+  const rows=Object.entries(result.traitLevels).sort((a,b)=>result.mainTraitContributions[b[0]]-result.mainTraitContributions[a[0]]);
+  box.append(el("h4","Attribute traits before display limits"));
+  if(!rows.length) box.append(el("p","No known attribute contributions."));
+  else box.append(resultFacts(rows.map(([key,level])=>{
+    const id=key.replace(/^sustain_/,""), attr=getEntry(data,`attribute:${id}`);
+    const label=attributeLabel(id,`${attr?.name??id} ${key===id?"XP":"potential"}`);
+    if(attr?.icon) label.prepend(el("img",null,{class:"stat-icon",alt:"",src:`icons/${attr.icon}.png`}));
+    return [label,`Lv. ${level} (${result.mainTraitContributions[key]} raw)`];
+  })));
+  if(rows.filter(([,v])=>v>0).length>5) box.append(el("p","The limited display shows only five positive main traits."));
+  return box;
+}
+
 function cookingEditor(dish,saved) {
   let inputError = "";
   if (saved !== null) {
@@ -207,9 +222,9 @@ function cookingEditor(dish,saved) {
       output.replaceChildren(el("h3", "Code-derived result"),
         el("p", result.nutrition===null?"Enter raw nutrition for each manual ingredient to see the total.":`Nutrition if successful: ${result.nutrition}`),
         el("p", `Failure roll: ${(result.failure * 100).toFixed(2)}%`),
-        el("p", `Modeled raw trait contributions: ${Object.entries(result.mainTraitContributions).map(([k, v]) => `${k} ${v>0?"+":""}${v}`).join(" · ") || "None"}`),
-        el("p", result.spoiled ? "A successful dish spoils with these inputs." : "No decayed ingredients selected."),
-        el("p", "Not calculated: final trait tooltip, quality, ingredient tier effects and failed-dish stats.", { class: "muted small" }));
+        el("p",`Quality ceiling: ${result.qualityCap} raw points · actual quality depends on ingredients.`),
+        cookingTraits(result),
+        ...(result.spoiled?[el("p","A successful dish spoils with these inputs.")]:[]));
       const url = new URL(location.href);
       url.hash = new URLSearchParams({ dish, cook: encode(data,state,dish) }).toString();
       share.value = url.href;
@@ -229,6 +244,7 @@ function cookingEditor(dish,saved) {
   }
   const settings = el("div", null, { class: "cook-settings" });
   settings.append(number("cook-skill", "Effective Cooking", state.skill, 100000, value => { state.skill = value; }).group,
+    number("cook-familiarity", "Known recipe level", state.familiarity??1, 10000, value => { state.familiarity = value; }).group,
     number("cook-gourmet", "Gourmet rank (0–3)", state.gourmet, 3, value => { state.gourmet = value; drawSlots(); }).group);
   form.append(settings);
   const slotArea=el("div");
@@ -250,6 +266,10 @@ function cookingEditor(dish,saved) {
       if (optional) choose.append(el("option", "Leave empty", { value: "" }));
       for (const id of items) choose.append(el("option", id==="manual"?"Enter in-game value":amounts?`${amounts[id]} × ${name(id)}`:name(id), { value: id }));
       choose.value = slot.item ?? "";
+      const tier=el("select",null,{id:`cook-tier-${i}`});
+      ["Base", "Tier 1 · ×1.8", "Tier 2 · ×4", "Tier 3+ · ×6"].forEach((text,n)=>tier.append(el("option",text,{value:n})));
+      tier.value=String(slot.tier??0);
+      tier.addEventListener("change",()=>{slot.tier=Number(tier.value);update();});
       const raw = number(`cook-nut-${i}`, "Override raw nutrition (optional)", slot.raw ?? "", 100000, value => { slot.raw = value; });
       const decay = el("input", null, { type: "checkbox", id: `cook-decay-${i}` });
       decay.checked = slot.decayed;
@@ -257,12 +277,15 @@ function cookingEditor(dish,saved) {
       const decLabel = el("label", "Decayed", { for: decay.id, class: "cook-check" });
       decLabel.prepend(decay);
       function sync() {
+        tier.disabled=!slot.item || slot.item==="manual";
         raw.field.disabled = decay.disabled = slot.item === null;
         raw.group.querySelector("label").textContent=slot.item==="manual"?"Raw nutrition per ingredient":"Override raw nutrition (optional)";
         raw.field.placeholder = slot.item === null ? "No ingredient" : slot.item==="manual"?"Required for total":`Default: ${data.records[slot.item].rawNutrition}`;
       }
       choose.addEventListener("change", () => {
         slot.item = choose.value || null;
+        delete slot.tier;
+        tier.value="0";
         slot.raw = null;
         slot.decayed = false;
         raw.field.value = "";
@@ -270,16 +293,26 @@ function cookingEditor(dish,saved) {
         sync(); update();
       });
       sync();
-      box.append(el("label", "Ingredient", { for: choose.id }), choose, raw.group, decLabel);
+      const fields=el("div",null,{class:"cook-settings"});
+      const ingredient=el("div"), tierGroup=el("div");
+      ingredient.append(el("label","Ingredient",{for:choose.id}),choose);
+      tierGroup.append(el("label","Ingredient tier",{for:tier.id}),tier);
+      fields.append(ingredient,tierGroup,raw.group);
+      box.append(fields,decLabel);
     }
     slotArea.append(box);
     });
   }
   drawSlots();
   area.append(el("h2", `Cooking calculator · ${name(data.recipes[dish].output)}`, { id: "cook-title" }),
-    el("p", "Uses base nutrition. Override it for modified ingredients. Manual entries omit traits. Creative Cooking and final trait scaling are not modeled.", { class: "muted small" }));
+    el("p", "Base ingredients only. Manual entries omit traits. Creative Cooking, unique ingredient modifiers and failed-dish stats are excluded.", { class: "muted small" }));
   if (inputError) area.append(el("p", inputError, { role: "alert" }));
-  area.append(form, output, showShare, shareArea);
+  const rules=el("details",null,{class:"weapon-formulas"});
+  rules.append(el("summary","Formulas in this preview"),
+    el("p","Tier multiplies each base XP and potential trait by 1, 1.8, 4 or 6. Truncate toward zero, then add matching traits. Dystopia lunch reverses ingredient signs. Nonzero totals use one level per 10 raw points, truncated, plus one level away from zero."),
+    el("p","Quality is capped by the recipe skill and familiarity bonus. Nutrition starts at 5, plus 6 for weed stew. Each ingredient contributes its nutrition scaled by 100% minus 5 points per extra slot (including empty slots), minus 10 points at Gourmet 3. Truncate each contribution separately."),
+    el("p","Stable: Card.SetTier, CraftUtil.MixIngredients, Thing inspection, Recipe.GetQualityBonus."));
+  area.append(form, output, rules, showShare, shareArea);
   update();
   return area;
 }

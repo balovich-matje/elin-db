@@ -46,6 +46,37 @@ test('verified origins and nonfood pebbles cover all regular slots',()=>{
   assert.equal(data.records['thing:stone'].rawNutrition,0);
 });
 
+test('tier scales attribute and potential separately; inversion happens before summing',()=>{
+  const dish='recipe:109', s=defaults(data,dish);
+  s.slots[0].item='thing:62';
+  const base=calculate(data,s,dish);
+  assert.deepEqual(base.traitLevels,{END:-2,DEX:2,sustain_DEX:4});
+  for(const [tier,dex,pot] of [[1,2,6],[2,5,13],[3,7,19]]) {
+    s.slots[0].tier=tier;
+    const r=calculate(data,s,dish);
+    assert.equal(r.traitLevels.DEX,dex);
+    assert.equal(r.traitLevels.sustain_DEX,pot);
+    assert.equal(r.traitLevels.END,-dex);
+    assert.equal(r.nutrition,base.nutrition);
+    assert.deepEqual(decode(data,encode(data,s,dish),dish),s);
+  }
+  s.slots[0].tier=4;
+  assert.throws(()=>calculate(data,s,dish),/ingredient/);
+  const lunch='recipe:lunch_dystopia';
+  assert.equal(calculate(data,defaults(data,lunch),lunch).traitLevels.STR,-4);
+});
+
+test('quality ceiling uses familiarity, not the finished quality rating',()=>{
+  const state=defaults(data);
+  assert.equal(calculate(data,state).qualityCap,10);
+  state.familiarity=5;
+  assert.equal(calculate(data,state).qualityCap,30);
+  state.skill-=1;
+  assert.equal(calculate(data,state).qualityCap,0);
+  state.familiarity=-1;
+  assert.throws(()=>calculate(data,state),/cooking inputs/);
+});
+
 test('weed stew offers real alternatives and an optional herb',()=>{
   const dish='recipe:zassouni', [base,herb]=cookingSlots(data,dish,0);
   assert.deepEqual(base.options,['thing:grass','thing:pasture','manual']);

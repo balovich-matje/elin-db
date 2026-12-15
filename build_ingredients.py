@@ -899,6 +899,11 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
                                  "evidence": evidence("things.csv", key)})
         return ref
 
+    def food_traits(fields):
+        return {k: int(v) for k,v in fields.items()
+                if k.removeprefix("sustain_") in {"STR","END","DEX","PER","LER","WIL","MAG","CHA"}
+                and v.lstrip("-").isdigit()}
+
     def nutrition(key):
         fields = dict((part.partition("/")[0], part.partition("/")[2]) for part in things[key]["elements"].split(",") if part)
         # Plain pebbles in yakiimo have no nutrition element, unlike food variants.
@@ -906,8 +911,7 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
         if not n.isdigit():
             return 'thing:'+key if key in ('grass','pasture') and 'rawNutrition' in records.get('thing:'+key,{}) else None
         item = record(key)
-        records[item].update(rawNutrition=int(n), rawMainTraits={k: int(v) for k,v in fields.items()
-            if k in {"STR","END","DEX","PER","LER","WIL","MAG","CHA"} and v.lstrip("-").isdigit()})
+        records[item].update(rawNutrition=int(n), rawMainTraits=food_traits(fields))
         return item
 
     def category_child(key, parent):
@@ -955,7 +959,9 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
         # Unknown ingredient instances require explicit player nutrition, never a placeholder zero.
         options = [[ref for ref in slot["documentedCandidates"] if nutrition(ref.split(":",1)[1])] for slot in recipe_slots]
         extra = [nutrition(i) for i in ("yeast", "sugar", "cheese")] if len(recipe_slots) < 3 and not any(s["match"]["id"] == "seasoning" for s in recipe_slots) else []
-        calculators[dish] = {"slotOptions": [opts+["manual"] for opts in options],
+        innate = food_traits(dict(part.split('/', 1) for part in row['elements'].split(',') if '/' in part))
+        calculators[dish] = {"retainedTraits": {k:v for k,v in innate.items() if v<0},
+                             "slotOptions": [opts+["manual"] for opts in options],
                              "extraSeasoning": [ref for ref in extra if ref]+["manual"] if extra else [],
                              "noFail": "no_fail" in row["tag"].split(","), "bonusNutrition": 6 if key=="zassouni" else 0}
     return atlas, calculators
