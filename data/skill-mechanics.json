@@ -32,8 +32,8 @@
     "runtime": "AI_Fish.Run / Makefish / ProgressFish.OnProgress and OnProgressComplete"
   },
   "farming": {
-    "mechanics": ["Reaping a seed and improving it are separate checks. Soil over capacity makes the manual seed-drop check harder; tilled farmland helps. Some Nefia pasture generation can produce already-leveled seeds through a separate branch, capped by dungeon danger and two-thirds of Farming, rounded down."],
-    "practice": "Plow eligible land, water tiles that need watering, or reap seeds. Reaping trains Farming separately from the tool or harvest skill used for the task.",
+    "mechanics": ["Getting a seed and improving it are two separate rolls. Till the soil to improve your chances of getting seeds by hand. Going over the soil limit makes it harder. Some Nefia pastures can give you seeds that already have a bonus. The bonus can’t exceed the dungeon’s danger level or two-thirds of your Farming skill, rounded down."],
+    "practice": "Plow land, water dry tiles or reap seeds. Reaping seeds trains Farming as well as the skill you use to harvest.",
     "runtime": "TraitSeed.MakeSeed / LevelSeed; GrowSystem.Grow / TryPopSeed; TaskPlow / TaskWater / TaskHarvest; Zone pasture generation"
   },
   "stealing": {

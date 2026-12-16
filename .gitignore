@@ -2,6 +2,7 @@ __pycache__/
 /data/local/
 /node_modules/
 /.pages/
+/Start Elin Field Guide.command
 .DS_Store
 .env
 .env.*

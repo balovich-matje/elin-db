@@ -50,6 +50,8 @@ test('services follow the exact provider trait, not a title or a shared class',(
   assert.equal(service('banker').label,'Deposit storage');
   assert.match(service('bartender').label,/Revival/);
   assert.match(service('informer').label,/fame/);
+  assert.match(service('informer').access,/20%.*1 oren per point/);
+  assert.doesNotMatch(service('kettle').access,/vernis_gold/);
   assert.equal(Object.values(db).filter(e=>e.service).length,49);
 });
 

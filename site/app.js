@@ -223,7 +223,7 @@ function cookingEditor(dish,saved) {
       const result = calculate(data,state,dish);
       output.replaceChildren(el("h3", "Code-derived result"),
         el("p", result.nutrition===null?"Enter raw nutrition for each manual ingredient to see the total.":`Nutrition if successful: ${result.nutrition}`),
-        el("p", `Failure roll: ${(result.failure * 100).toFixed(2)}%`),
+        el("p", `Chance of failure: ${(result.failure * 100).toFixed(2)}%`),
         el("p",`Quality ceiling: ${result.qualityCap} raw points · actual quality depends on ingredients.`),
         cookingTraits(result),
         ...(result.spoiled?[el("p","A successful dish spoils with these inputs.")]:[]));
@@ -324,8 +324,8 @@ function craftDetail(recipe) {
   const title = el("h2", name(recipe.output), { id: "craft-recipe-title", tabindex: "-1" });
   const rows = el("dl", null, { class: "craft-facts" });
   const learning = {
-    always_known: "Marked always known. Station recipes still require the listed station.",
-    inspiration_candidate: "Can enter the random inspiration pool, including when sleeping. This is not a guaranteed unlock; a skill check and the available recipe pool affect the roll.",
+    always_known: "You already know this recipe. You still need the listed workstation.",
+    inspiration_candidate: "You might learn this recipe through inspiration, even while you sleep. Your chances depend on your skill and which other recipes you could learn.",
     unknown: "No learning method confirmed in this preview.",
   };
   for (const [label, value] of [
@@ -418,7 +418,7 @@ function renderCrafting() {
   }
   input.addEventListener("input", () => { craftingState.query = input.value; update(); });
   desk.append(el("p", "Crafting / Recipe lookup", { class: "eyebrow" }), el("h1", "Crafting assistant", { tabindex: "-1" }),
-    el("p", "Look up a recipe by item, ingredient or workstation. This preview covers recipes with verified slot syntax at selected stations; other recipe types are not yet indexed.", { class: "muted" }),
+    el("p", "Search by item, ingredient or workstation. Some recipes and stations are still missing.", { class: "muted" }),
     el("label", "Find a recipe", { for: input.id }), input, status, hits.list, detail);
   main.replaceChildren(desk);
   update();
@@ -437,7 +437,7 @@ function farmDetail(target) {
   const methods = visibleMethods(data, target.id, farmState);
   if (!methods.length) box.append(el("p", target.veinGroup ? "No specific location verified." : "No verified acquisition method."));
   if (target.veinGroup) box.append(mechanicsPanel("Generic vein material roll",
-    `Chance to select this material after a ${target.veinGroup === "ore" ? "metal ore" : "gem"} crawl reaches its material roll. This is not a per-floor chance and says nothing about placement or harvest success.`,
+    `When the game picks a material for a ${target.veinGroup === "ore" ? "metal ore" : "gem"} vein, how often does it pick this one? This won’t tell you how often you’ll find the vein or whether you can mine it.`,
     {danger:["Floor danger level",6]}, ({danger})=>{
       const r=veinSelection(data,target.id,danger);
       return [resultFacts([["At this danger",r.status==="eligible"?percent(r.chance):"Excluded from this roll"],
@@ -471,7 +471,7 @@ function farmDetail(target) {
           return [resultFacts([["Average items per plant",r.mean.toFixed(2)],["Chance of no produce",percent(r.loss)]])];
         },["GrowSystem.PopHarvest rolls the base yield uniformly. From day 5, if over capacity, subtract a uniform roll from 0 to 1 + floor(excess / 20). Zero or less gives nothing. Excludes automatic collection."]));
       else if(method.kind==="seedRoll") card.append(mechanicsPanel("Manual seed roll",
-        "Per eligible roll, not a seed upgrade or wild spawn chance. Excludes automatic farming and maps with rewards disabled.",
+        "Your chance to get seeds when you remove the plant by hand. This doesn’t cover seed upgrades, automatic farming or maps with rewards turned off.",
         {excess,field:["Farm field",true],withered:["Withered plant",false]},
         values=>[resultFacts([["Seed chance",percent(seedOdds(method.seedChance,values))]])],
         [`GrowSystem.TryPopSeed: start with 400 on a field or 1,000 elsewhere. Add 10 per excess soil point, then divide by 5 if withered. A roll from zero to one below this bound must be strictly lower than an independent roll from 0 to ${method.seedChance-1}.`]));
@@ -547,7 +547,7 @@ function renderFarm() {
   }
   input.addEventListener("input", () => { farmState.query = input.value; update(); });
   desk.append(el("p", "Acquisition / Stable preview", { class: "eyebrow" }), el("h1", "Farm picker"),
-    el("p", "Find a material, creature or piece of gear. Compare methods without confusing a possible spawn with a guaranteed find.", { class: "muted" }),
+    el("p", "Find out where to look for materials, creatures and gear.", { class: "muted" }),
     el("label", "Find a target", { for: input.id }), input, filters, status, hits.list, detail);
   main.replaceChildren(desk);
   update();
@@ -970,10 +970,10 @@ function renderWorshipGuide() {
   const page = el("article", null, {class:"crafting"});
   page.append(link("← Browse gods", databaseLink("", "god"), {class:"back"}), el("h1", "Worship mechanics"));
   for (const [title, body] of [
-    ["Faith vs. piety", "Faith is a skill and normally caps the piety you can earn. Piety is favor with your current god. Offer suitable items at their altar to gain favor. Each god improves a different set of attributes and skills and gives a special perk. Time spent worshipping and certain feats also affect the bonuses; Faith alone does not determine the numbers."],
-    ["Prayer and gifts", "For gods with standard rewards, use manual Pray to collect the apostle at 15 piety and the artifact reward at 30, in that order. Some gods grant two artifacts in the same prayer. Automatic prayer does not claim them. Eyth, Yakasha and Elin have no standard prayer rewards in this build."],
-    ["Switching gods", "Worship at the new god’s altar to switch. For Opatos, Kumiromi and Ehekatl, normal conversion clears piety and the previous god can punish you. Your Faith skill is separate. Some other religions have special conversion rules."],
-    ["Converting an altar", "This changes the altar, not whom you worship. While following your god, offer a suitable item at an unclaimed altar to dedicate it. A rival altar can resist: a more valuable offering helps, but failure can bring punishment. Some special altars cannot be converted."],
+    ["Faith vs. piety", "Piety is your standing with your current god. Raise it by offering items your god likes at their altar. Your Faith skill usually sets the limit. The bonuses you get depend on your god, how long you’ve worshipped them and which feats you have."],
+    ["Prayer and gifts", "Use Pray yourself at 15 piety to recruit your god’s apostle, then again at 30 to claim the artifact. Some gods give you two artifacts at once. Automatic prayers won’t collect rewards. Eyth, Yakasha and Elin don’t offer these rewards."],
+    ["Switching gods", "Worship at another god’s altar to switch. If you leave Opatos, Kumiromi or Ehekatl, you normally lose your piety and your old god may punish you. You keep your Faith skill. Other gods can have different rules."],
+    ["Converting an altar", "You can claim an altar for your god without switching religions. Make an offering your god likes at an unclaimed altar. If the altar belongs to another god, a more valuable offering improves your chances. You risk punishment if you fail. Some altars can’t be converted."],
   ]) page.append(el("h2", title), el("p", body));
   page.append(evidence({url:"https://ylvapedia.wiki/wiki/Elin:Gods"}, "Further reading: Ylvapedia worship reference"));
   main.replaceChildren(page);
@@ -1528,7 +1528,7 @@ function advancedMechanics(entry, branch) {
     {skill:["Host’s effective Symbiosis",20],speed:["Host Speed before attachment penalty",100],hostRawSpeed:["Host’s effective Speed stat",100],allyRawSpeed:["Ally’s effective Speed stat",100],strength:["Host’s Strength",20],level:["Attached ally’s level",40,1],dexterity:["Attached ally’s Dexterity",30],saddle:["Host has Rider Friendly",false],hostHit:["Host accuracy before attachment",200],allyHit:["Ally accuracy before attachment",200]},
     values=>{const r=symbiosis(values);return [resultFacts([["Host Speed after the attachment penalty",r.speed],["Ally’s starting Speed before later modifiers",r.allySpeed],["Host hit score after attachment",r.hostHit],["Ally hit score after attachment",r.allyHit],["Chance ally skips an eligible combat action",percent(r.skipChance)]])];},
     ["Host Speed is multiplied by 100 / clamp(120 + ⌊2 × ally level/F⌋ − host Strength − 2 × Symbiosis, 100, 1000), then truncated. Rider Friendly on the host makes F = 3; otherwise F = 1. The ally starts from ⌊(host Speed stat + ally Speed stat)/2⌋. Minimum Speed, terrain, and other effects are applied later.","Host accuracy = truncate(100 × pre-attachment accuracy / [100 + ⌊1000/max(5, 10 + Symbiosis)⌋]). For ally accuracy, use 2000 and ally Dexterity instead.","If the attached ally has an enemy and hasn’t already spent the turn, it skips the action when a roll from 0 to 9 is greater than a roll from 0 to 9 + Symbiosis. For nonnegative skill, that is 45/[10 × (10 + Symbiosis)]. Other AI decisions can still prevent an attack.","Stable source: ActParasite / ActRide; Chara.RefreshSpeed and turn processing; AttackProcess.Prepare."]);
-  if (alias==="twowield") return mechanicsPanel("Dual Wield calculator", "Level 25 cuts the per-weapon penalty term from 15 to 12; level 50 cuts it to 10. Second and later attacks also have a separate penalty that falls as effective skill increases. These numbers change the divisor, not hit chance directly.",
+  if (alias==="twowield") return mechanicsPanel("Dual Wield calculator", "At Dual Wield level 25, the penalty for each weapon drops from 15 to 12. At level 50, it drops to 10. These numbers are part of the accuracy formula, not percentages. After the first attack, you also take an extra penalty that gets smaller as your skill improves.",
     {skill:["Effective Dual Wield",25,-10], accuracy:["Hit score before dual-wield penalty",200], attack:["Attack number (first = 1)",2,1,20], target:["Target evasion score",50]},
     ({skill,accuracy,attack,target})=>{const r=dualWield(skill,accuracy,attack);const bound=Math.trunc(target*125/100);return [resultFacts([["Adjusted hit score",r.score],["Hit score lost",accuracy-r.score],["Hit chance before penalty",percent(hitChance(accuracy,bound))],["Hit chance after penalty",percent(hitChance(r.score,bound))]])];},
     ["Let n be the attack number (one-based), and S = max(−10, effective Dual Wield). Use P = 15 below 25, 12 at 25–49, or 10 at 50 and above.", "Hit score = truncate(100 × pre-penalty hit score ÷ [100 + n × P + (n − 1) × clamp(truncate(2000 ÷ (20 + S)), 0, 100)]). Nonpositive hit scores are unchanged.", "At pre-penalty score 200, the first attack scores 173 at level 24, 178 at 25, and 181 at 50. The second scores 119 at 25 and 135 at 50. Hit percentages assume an ordinary melee roll with no higher-priority exceptions.", "Stable source: AttackProcess.Prepare and CalcHit."]);
@@ -1612,7 +1612,7 @@ function advancedMechanics(entry, branch) {
     const invest=alias==="investing";
     const fields=invest?{charisma:["Your effective Charisma",40],skill:["Effective Investing",20],level:["Current shop investment count or town development",10],town:["Town investment instead of shop",false],member:["Merchant Guild member (shops only)",false],rank:["Merchant Guild rank",0]}:
       {charisma:["Your effective Charisma",40],skill:["Effective Negotiation",20],base:["Service price before Negotiation (orens)",750,1]};
-    return mechanicsPanel(invest?"Investment cost calculator":"Service discount calculator",invest?"Investing and Charisma cut the cost of the next investment. Shop upgrades and town development use different price curves.":"Negotiation and Charisma reduce eligible service prices, including identification and healing. This calculator uses the service formula, not a general price quote for shop inventory.",fields,
+    return mechanicsPanel(invest?"Investment cost calculator":"Service discount calculator",invest?"Investing and Charisma cut the cost of the next investment. Shop upgrades and town development use different price curves.":"Higher Negotiation and Charisma make services like healing and identification cheaper. Shops use a different formula for items.",fields,
       values=>{const price=invest?investmentPrice(values):servicePrice(values);return[resultFacts([["Cost",`${price.toLocaleString('en')} orens`],["Without this skill, at the same Charisma",`${(invest?investmentPrice({...values,skill:0}):servicePrice({...values,skill:0})).toLocaleString('en')} orens`]])];},
       invest?["For a shop at N previous investments, calculate 700N and 80N² + 200, then take the higher discounted result. Merchant Guild members first scale each shop price by 100/(110 + ⌊rank/2⌋), truncating. For a town at development D, use 50D and ⌊D²/4⌋ + 500; the guild shop discount does not apply.","Scale each price by 100/[100 + 2 × max(0, ⌊Charisma/2⌋ + Investing)], truncate, and cap at 100,000,000 orens. Shop investment trains the skill; the town branch does not award that same skill XP.","Stable source: CalcMoney.Invest / InvestShop / InvestZone; GuildMerchant.InvestPrice; DramaCustomSequence."]:
       ["Service price = truncate(base × 100/[100 + 1.5 × max(0, ⌊Charisma/2⌋ + Negotiation)]), with a minimum of 1 oren. Enter the base after any separate guild service modifier.","Buying items with money can train Negotiation. That does not mean every item uses this service price formula. Stable source: CalcMoney.Negotiate; ShopTransaction."]);
@@ -1758,7 +1758,7 @@ function renderDatabase(route) {
         }
         if(service.trait==="Kettle") {
           page.append(link("Loytel · Gold Beneath",databaseLink("chara:loytel","npc")),
-            mechanicsPanel("Copy eligibility","Check the shop unlock and item separately. A valid item still needs an open shop.",{
+            mechanicsPanel("Copy eligibility","Kettle can copy a stolen figure, but not a stolen seed.",{
               kind:["Item type",[["other","Other item"],["seed","Seed"],["figure","Figure"],["slice","Fish slice"]]],
               completed:["Gold Beneath complete",false],survival:["Survival mode",false],crafted:["Crafted",false],
               noSell:["Cannot be sold",false],stolen:["Stolen",false],rune:["Has a rune",false],littleOne:["Little One (1229)",false],
@@ -1767,9 +1767,9 @@ function renderDatabase(route) {
               const r=copyCheck(values);
               return [resultFacts([["Shop",r.open?"Unlocked":"Locked"],["Item",r.eligible?"Eligible":"Ineligible"],
                 ["Can copy",r.open && r.eligible?"Yes":"No"]])];
-            },["Assumes debug is off. Debug bypasses the unlock. Figures pass first; then unsellable, stolen, runed, Little One (1229) or attuned items fail. Seeds then pass immediately, bypassing the later fish-slice, no-copy-effect, socket and crafted checks. For other items, fish slices, no-copy effects and nonzero socket values fail; otherwise the item must be crafted."]));
+            },["Kettle can copy any figure, even a stolen one. For everything else, Kettle won’t take stolen or unsellable items, attuned items, or anything with a rune or Little One (1229). Seeds have no other restrictions. Other items must be crafted and can’t have a no-copy effect or a socket with a nonzero value. Fish slices never qualify. Debug mode unlocks the shop without the quest."]));
         }
-        page.append(el("p",`Stable · Trait${service.trait}. Service type does not guarantee current availability or stock.`,{class:"small muted"}));
+        if(trait.startsWith("Merchant")) page.append(el("p","The shop may be closed or out of stock when you visit.",{class:"small muted"}));
       }
       if(entry.mapSites?.length) {
         const sites=el("div",null,{class:"catalog-links map-sites"});
@@ -1777,7 +1777,7 @@ function renderDatabase(route) {
           const town=getEntry(data,ref), count=town.mapCharacters[entry.id];
           sites.append(link(town.name+(count>1?` × ${count}`:""),databaseLink(ref,town.kind)));
         }
-        page.append(el("h2","Where to look"),sites,el("p","Base map placements, not random spawn rates. Characters can move or be absent in your save.",{class:"small muted"}));
+        page.append(el("h2","Where to look"),sites,el("p","These are starting locations. Characters may move or be missing in your save.",{class:"small muted"}));
       }
       if(entry.examples?.length) {
         const gallery=el("div",null,{class:"examples",role:"region","aria-label":"Example characters",tabindex:"0"});
@@ -1929,7 +1929,7 @@ function renderDatabase(route) {
           v=>{const r=arrowSpell(v);return [resultFacts([["Spell power",r.power],["Damage dice",`${r.dice}d${r.sides}${r.bonus?`+${r.bonus}`:""}`],["Raw damage roll bounds",`${r.min}–${r.max}`]])];},
           ["Start with 8 × effective spell level + 50. Above thresholds 400, 500, and so on, retain 75% of the excess and truncate; stop when the threshold is not exceeded or after 10 steps. Multiply by max(1, 100 + Enhance Spell − Anti Magic) ÷ 100 and truncate, then cap at 214748364. This is the player formula, not the NPC floor or the power from a device.","With spell power P and effective governing stat E, roll max(1, 1 + truncate(P/160) + truncate(E/30)) dice of max(1, 8 + truncate(P/12)) sides and add truncate(P/25). This is the raw roll, not a hit or cast-success prediction. Luck changes roll selection; large dice counts use a bounded approximation. Stable source: Ability.GetPower, ActEffect.DamageEle, Dice.Create and calc.csv:arrow_."]));
         page.append(el("h2","Action reference"), resultFacts([["Class",a.engineType],["Element",a.element || "Not specified"],["Governing stat or skill",a.attribute || "Not specified"],["Target field",a.target || "Not specified"],["Base cost field",a.baseCost ?? "Not specified"]]),
-          el("p","These are pinned source fields, not final cast cost, damage, or reach. An action with a verified formula has a separate calculator above.",{class:"small"}));
+          el("p","These are base values. The actual cost, damage and range can change.",{class:"small"}));
       }
       if (entry.gearSource) {
         const g=entry.gearSource;
@@ -1944,12 +1944,12 @@ function renderDatabase(route) {
         page.append(el("h2","Role and dialogue"),el("p",npc.role),
           resultFacts([["Early dialogue location", zone ? link(zone.name,databaseLink(zone.id,"location")) : "Not verified"],
             ["Stable dialogue source",`${npc.workbook}${npc.branch ? ` · ${npc.branch}` : ""}`]]));
-        if(zone) page.append(el("p","Dialogue evidence only; later whereabouts can change.",{class:"small muted"}));
+        if(zone) page.append(el("p","They may move later in the story.",{class:"small muted"}));
       }
       if (entry.kind === "location") {
         page.append(el("p", entry.locationType === "Random Nefia type"
-          ? "This is a procedural dungeon type, not a fixed map location. Source level is not a minimum danger or entry threshold."
-          : "Source level is a snapshot field, not a floor-by-floor danger rating or entry requirement."));
+          ? "This type of dungeon can appear in different places. The listed level isn’t a minimum danger level or an entry requirement."
+          : "The listed level doesn’t tell you how dangerous each floor is or what level you need to enter."));
       }
       if(entry.mapCharacters) {
         const people=Object.entries(entry.mapCharacters).map(([ref,count])=>({ref,count,person:getEntry(data,ref)}))
@@ -1976,8 +1976,8 @@ function renderDatabase(route) {
         filter.addEventListener("input",showRoster);
         services.addEventListener("change",showRoster);
         showRoster();
-        page.append(el("h2",`Characters on the fixed map (${people.length} types)`),filter,toggle,list,
-          el("p",`Counts from ${entry.characterMap.map}. Story progress and changes in your save can affect who is present.`,{class:"small muted"}));
+        page.append(el("h2",`Characters (${people.length} types)`),filter,toggle,list,
+          el("p",`Who you’ll find here can change as you play.`,{class:"small muted"}));
       }
       if (entry.stations?.length) {
         const routes={"thing:millstone":"thing:dough_bread","thing:smelter":"thing:ingot"};
@@ -2048,7 +2048,7 @@ function renderDatabase(route) {
         }
         const label = {gear:"How to obtain it", creature:"Where to look for it", location:"Obsidian source notes", material:"Check acquisition notes"}[entry.kind];
         page.append(link(label??"Acquisition notes", `#${new URLSearchParams({view:"farm", q:entry.farmTarget})}`), el("span", " · "));
-      } else if (entry.kind === "gear" || entry.kind === "creature") page.append(el("p", "No acquisition or habitat method is documented in this preview.", {class:"small"}));
+      } else if (entry.kind === "gear" || entry.kind === "creature") page.append(el("p", "We haven’t confirmed where to find this yet.", {class:"small"}));
       page.append(evidence(entry.evidence, "Pinned Stable row"));
       if (entry.categoryEvidence) page.append(el("span", " · "), evidence(entry.categoryEvidence, "Category and slot source"));
     }

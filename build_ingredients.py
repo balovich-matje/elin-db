@@ -421,7 +421,7 @@ def build(snapshot_dir=None):
                      evidence=database[seed]['evidence'])
         farm['methods'][seed] = [dict(route, kind='seedRoll', seedChance=int(plant['chance']),
             title='Seed roll from '+plant_name,
-            details=['Removing the plant can trigger a seed roll. Picking its produce alone does not make this roll.'])]
+            details=['Remove the plant for a chance to get seeds. Just picking the crop won’t give you seeds.'])]
         growth = plant['_growth'].split(',')
         removal = removal_output(growth)
         if removal:
@@ -441,7 +441,7 @@ def build(snapshot_dir=None):
         database[obj]['harvestProduct'] = product
         farm['methods'].setdefault(product, []).append(dict(route, kind='harvest', yieldMax=int(growth[4]),
             title='Harvest from '+plant_name,
-            details=['Pick the ripe produce before removing the plant. Grow it from the linked seed or use an existing plant.']))
+            details=['Pick the crop when it’s ripe, before you remove the plant.']))
     feats = {r['alias']: 'element:'+r['id'] for r in tables['elements.csv'] if r['category']=='feat'}
     for race in tables['races.csv']:
         race_ref = 'race:'+race['id']
@@ -822,16 +822,16 @@ def build_gear_entries(snapshot_dir, farm_targets, elements):
 
 # Paraphrases of the named English branches in the installed Drama workbooks.
 NPC_REFERENCES = {
-    "fiama": ("Early Meadow tutorial; offers early crafting recipes as the tutorial progresses.",
+    "fiama": ("Fiama gives you crafting recipes as you work through the tutorial in the Meadow.",
               "startSite", "quest_fiama_reward"),
-    "loytel": ("Frontier inspector; gives the early shipping-box crafting task and provides materials.",
+    "loytel": ("Loytel asks you to craft a shipping box and gives you the materials.",
                "startSite", "quest_shippingChest"),
-    "ashland": ("Explains settlement goals and crafting and posts introductory requests on the bulletin board.",
+    "ashland": ("Ashland explains how to build your settlement and craft items. Check the bulletin board for the first requests.",
                 None, "startQuest"),
-    "kettle": ("Wandering alchemist who copies eligible items.", None, None),
-    "farris": ("Talesinger of Olvina; has a dialogue branch tied to the Nymelle exploration quest.",
+    "kettle": ("Kettle is a traveling alchemist who can copy items.", None, None),
+    "farris": ("Talk to Farris, the talesinger of Olvina, during the Nymelle exploration quest.",
                None, "QuestExploration_MeetFarris"),
-    "poppy": ("Named dog with a quest-related dialogue branch.", None, "quest_take"),
+    "poppy": ("Poppy is a dog you can talk to during a quest.", None, "quest_take"),
 }
 
 
@@ -1015,19 +1015,19 @@ def add_services(database, characters):
                   Secretary='Town investment and influence shop', AnimalTamer='Animals and pet supplies',
                   Miral='Medal shop', Slaver='Slave trade')
     meal = 'You must be hungry to order. One payment feeds every hungry party member.'
-    travel = 'Opens outside player territory and tents, only if the merchant is neither in your faction nor your minion. No investment.'
+    travel = 'Trade outside your territory and tents. The merchant won’t trade if they belong to your faction or are your minion. You can’t invest in this shop.'
     access = {
         'MerchantTravel': travel, 'MerchantTravel2': travel,
-        'MerchantExotic': 'Requires Merchant Guild membership and guild rank 4 or higher.',
-        'MerchantPlat': 'Uses platinum. Closed to player-faction merchants unless playing Survival.',
-        'Kettle': 'Complete Gold Beneath (vernis_gold) or play Survival to unlock copying and investment.',
-        'Trainer': 'Unavailable in user zones. In a guild, membership is required. Outside guilds, specialties vary by trainer.',
-        'Bartender': 'Revives eligible dead members of your faction, excluding summons.',
-        'Appraiser': 'Identify one item, request a superior appraisal or identify a batch at the regular rate.',
-        'Secretary': 'Town investment requires a zone that allows investment and no current guild location.',
+        'MerchantExotic': 'Join the Merchant Guild and reach rank 4 to shop here.',
+        'MerchantPlat': 'Pay with platinum. If the merchant joins your faction, the shop closes unless you’re playing Survival.',
+        'Kettle': 'Finish Gold Beneath to copy items or invest in Kettle’s shop. In Survival, you can do both right away.',
+        'Trainer': 'Guild trainers only teach members. Other trainers have different specialties. You can’t train on player-made maps.',
+        'Bartender': 'The bartender can revive dead members of your faction, but not summons.',
+        'Appraiser': 'Identify items one at a time or all at once. You can also pay extra for a superior appraisal.',
+        'Secretary': 'You can invest in towns that allow it, but not inside a guild.',
         'Chef': meal, 'Innkeeper': meal,
-        'Informer': 'Bring an accessible locked item. Hard locks are refused. Selling fame pays 1 oren per point surrendered, in a batch of one fifth of your fame rounded down.',
-        'Healer': 'One payment applies complete healing to the whole party. Shop investment depends on the zone.',
+        'Informer': 'Bring the informer a locked item. The informer can’t open hard locks. You can also sell 20% of your fame for 1 oren per point. The game rounds down the number of points you sell. For example, with 47 fame you sell 9 points for 9 orens.',
+        'Healer': 'One payment heals your whole party. Some areas also let you invest in the shop.',
     }
     for row in characters:
         ref, trait = 'chara:'+row['id'], row['trait']
@@ -1061,16 +1061,16 @@ def add_character_sites(database, zones):
 
 def removal_output(growth):
     """Pinned GrowSystem subclass overrides; not ordinary pickable produce."""
-    soil = 'From day 5, exceeding soil capacity can cancel the entire drop before the final quantity is applied.'
+    soil = 'From day 5 onward, you may get nothing if you’re over the soil limit.'
     if growth[0] in {'Flower','SunFlower','Rose','Herb'}:
         return 'thing:'+growth[3], [
-            'Remove a grown or mature plant (stages 2 and 3) for one item. A separate 50% roll can also give grass.', soil]
+            'Remove the plant when it’s grown or mature (stages 2 and 3) to get one item. You also have a 50% chance to get grass.', soil]
     if growth[0] == 'Weed':
-        return 'thing:grass', ['Remove this weed for grass. The grass roll is separate from the seed roll.']
+        return 'thing:grass', ['Pull up the weed for grass. You can also get seeds.']
     if growth[0] == 'Pasture':
         return 'thing:pasture', [
-            'Remove a living plant after stage 0. Base yield is 1 at stage 1, 1–2 at stage 2 and 1–3 at stage 3.',
-            'A planted seed above +1 can add more outside user maps.', soil]
+            'Remove the plant before it withers. You get 1 at stage 1, 1–2 at stage 2 or 1–3 at stage 3.',
+            'Seeds at +2 or higher can give you more, except on player-made maps.', soil]
     if growth[0] == 'Seaweed':
         return 'thing:seaweed2', [
             'Grow underwater without sunlight. Remove before withering for 1–2 at stage 1, 2–5 at stage 2 or 2–7 at stage 3.', soil]

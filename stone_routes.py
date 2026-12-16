@@ -14,14 +14,14 @@ def add_stone_routes(farm, database):
                         url='https://ylvapedia.wiki/wiki/Elin:'+page, label='Ylvapedia · '+page))
         mountain = route('Mountain wilderness · huge rocks', [
             f'Enter a brown mountain tile and look for a huge rock made of {name}. Check the material before using a pickaxe: not every rock gives {name}.',
-            'No minimum area danger or spawn rate verified. The mining check below is for a rock you have already found.'
+            'We don’t know how often marble appears or the lowest danger level where you can find it. The calculator tells you whether you can mine it once you find it.'
         ], 'Resources')
         mountain['hugeRock'] = True
         mountain['evidence'] = dict(kind='community',label='Player report · marble boulders',
                                     url='https://www.reddit.com/r/ElinsInn/comments/1hch5dn/')
         void = route('The Void · changing floors and walls', [
             f'Inspect the material on intermediate floors. Dig {name} flooring with a shovel or mine matching stone walls with a pickaxe.',
-            'The wiki reports that intermediate layouts can regenerate. The entrance and deepest reached floor are exceptions. The material varies.'
+            'According to the wiki, floors can reset and give you different materials. The entrance and the deepest floor you’ve reached don’t reset this way.'
         ], 'Digging')
         methods = farm['methods'].setdefault(ref, [])
         if key == '50':
