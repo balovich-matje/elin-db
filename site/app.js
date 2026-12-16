@@ -13,7 +13,7 @@ import {faithAt, breakpoints, MAX_PREVIEW_PIETY, groupedBonuses, apostleAction, 
 
 import {MAX_INPUT, weaponMode, weaponPreview} from "./weapons.mjs";
 
-import {copyCheck, dualWield, evade, literacy, resources, castingChance, mitigation, recovery, charismaProfile, combatProtection, avoidanceChecks, criticalCheck, servicePrice, investmentPrice, swimming, riding, symbiosis, travelStep, detection, appraisal, spellStock, lockpickCheck, disarmCheck, pickpocketCheck, musicCheck, anatomyCheck, fishingCheck, seedUpgrade, milkTraining, brushingCheck, shieldCheck, strategyDamage, spellSplash, arrowSpell, healingSpell, speedAction, combatCondition, areaDamageAction} from "./mechanics.mjs";
+import {providerPrice, copyCheck, dualWield, evade, literacy, resources, castingChance, mitigation, recovery, charismaProfile, combatProtection, avoidanceChecks, criticalCheck, servicePrice, investmentPrice, swimming, riding, symbiosis, travelStep, detection, appraisal, spellStock, lockpickCheck, disarmCheck, pickpocketCheck, musicCheck, anatomyCheck, fishingCheck, seedUpgrade, milkTraining, brushingCheck, shieldCheck, strategyDamage, spellSplash, arrowSpell, healingSpell, speedAction, combatCondition, areaDamageAction} from "./mechanics.mjs";
 import {hitChance} from "./weapons.mjs";
 import {parseGene, resolveGene, gradeGene, findGenes, normalizeGeneOCR, exportGeneLibrary, importGeneLibrary, geneBackupLimit, recipientLimit} from "./genes.mjs";
 
@@ -1736,6 +1736,26 @@ function renderDatabase(route) {
         const service=entry.service;
         page.append(el("h2",service.label));
         if(service.access) page.append(el("p",service.access));
+        const {trait}=service;
+        const meal=["Party meal","70"];
+        const fee={Chef:meal,Innkeeper:meal,Healer:["Party healing","100"],Appraiser:["Identification per item","50 regular or 750 superior"],
+          Informer:["Lock opening","65 × lock level + 75"],Bartender:["Revival","3 × (target level + 5)²"]}[trait];
+        if(fee) {
+          const fields={charisma:["Charisma",10],skill:["Negotiation",0]};
+          const formulas=[`Base: ${fee[1]} orens.`];
+          if(trait==="Bartender") fields.level=["Target level",5,1];
+          else {
+            if(trait==="Informer") fields.level=["Lock level",5,1];
+            if(trait==="Appraiser") fields.superior=["Superior appraisal",false];
+            fields.member=["Fighter Guild member",false];
+            fields.rank=["Guild rank (members only)",0];
+            formulas.push("For members, first multiply by 100 / (125 + 2 × rank) and round down.");
+          }
+          formulas.push("Multiply by 100 / (100 + 1.5 × (half Charisma rounded down + Negotiation)). Round down, minimum 1 oren.");
+          page.append(mechanicsPanel("Service price",fee[0],fields,values=>[
+            resultFacts([["Cost",`${providerPrice({trait,...values}).toLocaleString('en')} orens`]])
+          ],formulas));
+        }
         if(service.trait==="Kettle") {
           page.append(link("Loytel · Gold Beneath",databaseLink("chara:loytel","npc")),
             mechanicsPanel("Copy eligibility","Check the shop unlock and item separately. A valid item still needs an open shop.",{

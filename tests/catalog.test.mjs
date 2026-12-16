@@ -4,6 +4,18 @@ import {readFileSync} from 'node:fs';
 import {categories,findEntries} from '../site/database.mjs';
 const d=JSON.parse(readFileSync(new URL('../data/local/ingredients.json',import.meta.url)));
 const db=d.database;
+test('provider prices apply Fighter discount before Negotiation, except revival',async()=>{
+  const {providerPrice}=await import('../site/mechanics.mjs');
+  assert.equal(typeof providerPrice,'function');
+  const quote=(trait,opts={})=>providerPrice({trait,charisma:0,skill:0,level:5,...opts});
+  assert.deepEqual(['Chef','Innkeeper','Healer','Appraiser','Informer','Bartender'].map(t=>quote(t)),[70,70,100,50,400,300]);
+  assert.equal(quote('Appraiser',{superior:true}),750);
+  assert.equal(quote('Bartender',{member:true,rank:5,skill:20}),230);
+  assert.equal(quote('Chef',{member:true,rank:5,skill:20}),39);
+  assert.equal(quote('Healer',{member:false,rank:10,charisma:41}),76);
+  assert.equal(quote('Banker'),null);
+});
+
 test('Kettle checks access separately and applies figure and seed exceptions in order',async()=>{
   const {copyCheck}=await import('../site/mechanics.mjs');
   assert.equal(typeof copyCheck,'function');
@@ -30,7 +42,15 @@ test('services follow the exact provider trait, not a title or a shared class',(
   assert.equal(service('rodwyn').label,'Bread shop');
   assert.ok(findEntries(d,'bread shop mysilia').some(e=>e.id==='chara:rodwyn'));
   assert.equal(service('fiama'),undefined);
-  assert.equal(Object.values(db).filter(e=>e.service).length,36);
+  assert.equal(service('mage')?.label,'Item identification');
+  assert.ok(findEntries(d,'identification mysilia').some(e=>e.id==='chara:mage'));
+  assert.match(service('merchant_inn_fox2').label,/Meals/);
+  assert.match(service('secretary_fox').access,/guild/i);
+  assert.match(service('trainer').access,/member/i);
+  assert.equal(service('banker').label,'Deposit storage');
+  assert.match(service('bartender').label,/Revival/);
+  assert.match(service('informer').label,/fame/);
+  assert.equal(Object.values(db).filter(e=>e.service).length,49);
 });
 
 test('fixed maps link actual character placements in both directions and support town searches',()=>{

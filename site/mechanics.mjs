@@ -98,6 +98,20 @@ export function criticalCheck({perception=20,mindsEye=0,flat=0}) {
   return {perception:a,mindsEye:b,chance:a+(1-a)*b};
 }
 
+export function providerPrice({trait,level=1,superior=false,member=false,rank=0,charisma,skill}) {
+  let base;
+  switch(trait) {
+    case 'Chef': case 'Innkeeper': base=70; break;
+    case 'Healer': base=100; break;
+    case 'Appraiser': base=superior?750:50; break;
+    case 'Informer': base=65*level+75; break;
+    case 'Bartender': return servicePrice({base:3*(level+5)**2,charisma,skill});
+    default: return null;
+  }
+  if(member) base=t(base*100/(125+2*rank));
+  return servicePrice({base,charisma,skill});
+}
+
 export function servicePrice({base,charisma,skill}) {
   const denominator=Math.fround(100+Math.fround(Math.max(0,t(charisma/2)+skill)*1.5));
   return Math.max(1,t(Math.fround(Math.fround(base*100)/denominator)));

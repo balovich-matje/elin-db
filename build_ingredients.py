@@ -1010,14 +1010,24 @@ def add_services(database, characters):
     }
     labels = {'Merchant'+key: value+' shop' for key, value in shops.items()}
     labels.update(Kettle='Item copying', Healer='Healing', Trainer='Skill training')
+    labels.update(Appraiser='Item identification', Banker='Deposit storage', Bartender='Revival and drinks',
+                  Chef='Meals and sweets', Innkeeper='Meals and food shop', Informer='Lock opening and fame sales',
+                  Secretary='Town investment and influence shop', AnimalTamer='Animals and pet supplies',
+                  Miral='Medal shop', Slaver='Slave trade')
+    meal = 'You must be hungry to order. One payment feeds every hungry party member.'
     travel = 'Opens outside player territory and tents, only if the merchant is neither in your faction nor your minion. No investment.'
     access = {
         'MerchantTravel': travel, 'MerchantTravel2': travel,
         'MerchantExotic': 'Requires Merchant Guild membership and guild rank 4 or higher.',
         'MerchantPlat': 'Uses platinum. Closed to player-faction merchants unless playing Survival.',
         'Kettle': 'Complete Gold Beneath (vernis_gold) or play Survival to unlock copying and investment.',
-        'Trainer': 'Specialty varies by trainer: combat, weapon, general, craft, labor, mind or stealth. The town alone does not determine it.',
-        'Healer': 'Offers healing and a healer shop that accepts investment.',
+        'Trainer': 'Unavailable in user zones. In a guild, membership is required. Outside guilds, specialties vary by trainer.',
+        'Bartender': 'Revives eligible dead members of your faction, excluding summons.',
+        'Appraiser': 'Identify one item, request a superior appraisal or identify a batch at the regular rate.',
+        'Secretary': 'Town investment requires a zone that allows investment and no current guild location.',
+        'Chef': meal, 'Innkeeper': meal,
+        'Informer': 'Bring an accessible locked item. Hard locks are refused. Selling fame pays 1 oren per point surrendered, in a batch of one fifth of your fame rounded down.',
+        'Healer': 'One payment applies complete healing to the whole party. Shop investment depends on the zone.',
     }
     for row in characters:
         ref, trait = 'chara:'+row['id'], row['trait']
