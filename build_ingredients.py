@@ -389,6 +389,7 @@ def build(snapshot_dir=None):
     tables = {table: list(csv.DictReader(io.StringIO(read_snapshot(table, snapshot_dir).decode("utf-8-sig"))))
               for table in ("races.csv", "jobs.csv", "stats.csv", "elements.csv", "charas.csv", "zones.csv", "objs.csv")}
     add_references(database, tables, evidence)
+    add_character_sites(database, tables['zones.csv'])
     from stone_routes import add_stone_routes
     add_stone_routes(farm, database)
     stations = {}
@@ -993,6 +994,26 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
                              "extraSeasoning": [ref for ref in extra if ref]+["manual"] if extra else [],
                              "noFail": "no_fail" in row["tag"].split(","), "bonusNutrition": 6 if key=="zassouni" else 0}
     return atlas, calculators
+
+
+def add_character_sites(database, zones):
+    manifest = json.loads((ROOT / 'data/character-placements.json').read_text(encoding='utf-8'))
+    if manifest['build'] != BUILD:
+        raise ValueError('Character map build mismatch')
+    files = {row['id']: row['idFile']+'.z' for row in zones}
+    for key, site in manifest['sites'].items():
+        zone = 'zone:'+key
+        entry = database[zone]
+        if files[key] != site['map'] or not re.fullmatch(r'[a-f0-9]{64}', site['sha256']):
+            raise ValueError(f'Invalid character map: {key}')
+        entry['characterMap'] = {'map': site['map'], 'sha256': site['sha256']}
+        entry['mapCharacters'] = {}
+        for source, count in site['characters'].items():
+            ref = 'chara:'+source
+            if ref not in database or type(count) is not int or count < 1:
+                raise ValueError(f'Invalid character placement: {key} {source}')
+            entry['mapCharacters'][ref] = count
+            database[ref].setdefault('mapSites', []).append(zone)
 
 
 def removal_output(growth):

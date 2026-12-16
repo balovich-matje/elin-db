@@ -4,6 +4,21 @@ import {readFileSync} from 'node:fs';
 import {categories,findEntries} from '../site/database.mjs';
 const d=JSON.parse(readFileSync(new URL('../data/local/ingredients.json',import.meta.url)));
 const db=d.database;
+test('fixed maps link actual character placements in both directions and support town searches',()=>{
+  assert.equal(db['zone:mysilia'].mapCharacters?.['chara:merchant_magic'],1);
+  assert.equal(db['zone:mysilia'].mapCharacters['chara:guard'],12);
+  assert.ok(findEntries(d,'magic shopkeeper mysilia').some(e=>e.id==='chara:merchant_magic'));
+  assert.equal(findEntries(d,'mysilia').some(e=>e.id==='chara:merchant_magic'),false);
+  assert.equal(db['chara:fiama'].mapSites,undefined);
+  const towns=Object.entries(db).filter(([,e])=>e.mapCharacters);
+  assert.equal(towns.length,23);
+  for(const [zone,town] of towns) for(const [ref,count] of Object.entries(town.mapCharacters)) {
+    assert.ok(count>0 && db[ref].mapSites.includes(zone));
+    assert.match(town.characterMap.sha256,/^[a-f0-9]{64}$/);
+    if(town.stationMap) assert.equal(town.stationMap.sha256,town.characterMap.sha256);
+  }
+});
+
 test('same-name stations remain distinct without claiming separate recipe pools',()=>{
   assert.deepEqual(db['thing:cauldron2'].stationPeers,['thing:cauldron']);
   assert.equal(db['thing:cauldron2'].noBaseTile,true);

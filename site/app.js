@@ -1732,6 +1732,14 @@ function renderDatabase(route) {
           return [label,value];
         })),el("p","Source values, not the final stats of a generated character.",{class:"small muted"}));
       }
+      if(entry.mapSites?.length) {
+        const sites=el("div",null,{class:"catalog-links map-sites"});
+        for(const ref of entry.mapSites) {
+          const town=getEntry(data,ref), count=town.mapCharacters[entry.id];
+          sites.append(link(town.name+(count>1?` × ${count}`:""),databaseLink(ref,town.kind)));
+        }
+        page.append(el("h2","Where to look"),sites,el("p","Base map placements, not random spawn rates. Characters can move or be absent in your save.",{class:"small muted"}));
+      }
       if(entry.examples?.length) {
         const gallery=el("div",null,{class:"examples",role:"region","aria-label":"Example characters",tabindex:"0"});
         for(const ref of entry.examples) {
@@ -1903,6 +1911,28 @@ function renderDatabase(route) {
         page.append(el("p", entry.locationType === "Random Nefia type"
           ? "This is a procedural dungeon type, not a fixed map location. Source level is not a minimum danger or entry threshold."
           : "Source level is a snapshot field, not a floor-by-floor danger rating or entry requirement."));
+      }
+      if(entry.mapCharacters) {
+        const people=Object.entries(entry.mapCharacters).map(([ref,count])=>({ref,count,person:getEntry(data,ref)}))
+          .sort((a,b)=>a.person.name.localeCompare(b.person.name,"en"));
+        const filter=el("input",null,{type:"search",placeholder:"Find a character or role","aria-label":"Filter map characters",id:"map-filter"});
+        const list=el("div",null,{class:"map-roster",role:"region","aria-label":"Map characters",tabindex:"0"});
+        function showRoster() {
+          const q=filter.value.trim().toLowerCase();
+          list.replaceChildren();
+          for(const {ref,count,person} of people) {
+            if(![person.name,ref,...person.aliases].join(" ").toLowerCase().includes(q)) continue;
+            const card=link(person.name+(count>1?` × ${count}`:""),databaseLink(ref,person.kind));
+            if(person.icon) card.prepend(el("img",null,{class:"catalog-sprite",src:`icons/${person.icon}.png`,alt:"",loading:"lazy"}));
+            list.append(card);
+          }
+          if(!list.childElementCount) list.append(el("p","No matching character."));
+          list.scrollTop=0;
+        }
+        filter.addEventListener("input",showRoster);
+        showRoster();
+        page.append(el("h2",`Characters on the fixed map (${people.length} types)`),filter,list,
+          el("p",`Counts from ${entry.characterMap.map}. Story progress and changes in your save can affect who is present.`,{class:"small muted"}));
       }
       if (entry.stations?.length) {
         const routes={"thing:millstone":"thing:dough_bread","thing:smelter":"thing:ingot"};

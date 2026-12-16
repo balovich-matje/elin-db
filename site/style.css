@@ -195,6 +195,8 @@ summary { cursor:pointer; padding-block:.65rem; min-height:44px; }
 .db-controls label { display:block; margin-bottom:.2rem; }
 .catalog-links { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; margin-block:.6rem; }
 .catalog-links:empty { display:none; }
+.map-roster { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); max-height:16rem; overflow:auto; scrollbar-width:thin; margin-block:.5rem; }
+.map-roster a { display:flex; align-items:center; gap:.5rem; min-height:2.8rem; padding:.2rem .4rem; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
 .catalog-uses { max-height:15rem; overflow:auto; scrollbar-width:thin; }
 .catalog-uses a { display:inline-flex; align-items:center; min-height:2.4rem; }
 .db-table { width:100%; border-collapse:collapse; text-align:left; table-layout:fixed; }
