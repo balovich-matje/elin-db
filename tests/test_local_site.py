@@ -11,6 +11,15 @@ GAME = Path(os.environ.get("ELIN_GAME_ROOT", Path.home() / "GameHub/steamapps/co
 
 
 class LocalSiteTest(unittest.TestCase):
+    @unittest.skipUnless((GAME / "Package/_Elona/Map").is_dir(), "Elin maps not installed")
+    def test_pinned_character_archives(self):
+        import hashlib
+        sites = json.loads((ROOT / 'data/character-placements.json').read_text())['sites']
+        for site in sites.values():
+            with self.subTest(archive=site['map']):
+                archive = GAME / 'Package/_Elona/Map' / site['map']
+                self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), site['sha256'])
+
     @unittest.skipUnless((GAME / "Package/_Elona/Texture/objs_S.png").is_file(), "Elin atlas not installed")
     def test_build_stages_site_and_original_game_tiles(self):
         with tempfile.TemporaryDirectory() as tmp:

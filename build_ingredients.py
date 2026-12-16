@@ -390,6 +390,7 @@ def build(snapshot_dir=None):
               for table in ("races.csv", "jobs.csv", "stats.csv", "elements.csv", "charas.csv", "zones.csv", "objs.csv")}
     add_references(database, tables, evidence)
     add_character_sites(database, tables['zones.csv'])
+    add_services(database, tables['charas.csv'])
     from stone_routes import add_stone_routes
     add_stone_routes(farm, database)
     stations = {}
@@ -827,7 +828,7 @@ NPC_REFERENCES = {
                "startSite", "quest_shippingChest"),
     "ashland": ("Explains settlement goals and crafting and posts introductory requests on the bulletin board.",
                 None, "startQuest"),
-    "kettle": ("Wandering alchemist associated with a progression-gated service.", None, None),
+    "kettle": ("Wandering alchemist who copies eligible items.", None, None),
     "farris": ("Talesinger of Olvina; has a dialogue branch tied to the Nymelle exploration quest.",
                None, "QuestExploration_MeetFarris"),
     "poppy": ("Named dog with a quest-related dialogue branch.", None, "quest_take"),
@@ -994,6 +995,38 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
                              "extraSeasoning": [ref for ref in extra if ref]+["manual"] if extra else [],
                              "noFail": "no_fail" in row["tag"].split(","), "bonusNutrition": 6 if key=="zassouni" else 0}
     return atlas, calculators
+
+
+def add_services(database, characters):
+    # Explicit Stable trait allowlist, checked against each ShopType override.
+    shops = {
+        '': 'Goods', 'Black': 'Black market', 'Book': 'Book', 'Bread': 'Bread', 'Deed': 'Deed',
+        'Drug': 'Drug', 'Dye': 'Dye', 'Ecopo': 'Ecopo', 'Exotic': 'Exotic', 'Festival': 'Festival',
+        'Fireworks': 'Fireworks', 'Fish': 'Fish', 'Fruit': 'Fruit', 'Furniture': 'Furniture',
+        'General': 'General', 'GeneralExotic': 'Exotic general', 'Gun': 'Gun', 'Junk': 'Junk',
+        'Lamp': 'Lamp', 'Magic': 'Magic', 'Map': 'Map', 'Meat': 'Meat', 'Plan': 'Plan',
+        'Plat': 'Platinum', 'Souvenir': 'Souvenir', 'Travel': 'Traveling', 'Travel2': 'Traveling',
+        'Weapon': 'Weapon',
+    }
+    labels = {'Merchant'+key: value+' shop' for key, value in shops.items()}
+    labels.update(Kettle='Item copying', Healer='Healing', Trainer='Skill training')
+    travel = 'Opens outside player territory and tents, only if the merchant is neither in your faction nor your minion. No investment.'
+    access = {
+        'MerchantTravel': travel, 'MerchantTravel2': travel,
+        'MerchantExotic': 'Requires Merchant Guild membership and guild rank 4 or higher.',
+        'MerchantPlat': 'Uses platinum. Closed to player-faction merchants unless playing Survival.',
+        'Kettle': 'Complete Gold Beneath (vernis_gold) or play Survival to unlock copying and investment.',
+        'Trainer': 'Specialty varies by trainer: combat, weapon, general, craft, labor, mind or stealth. The town alone does not determine it.',
+        'Healer': 'Offers healing and a healer shop that accepts investment.',
+    }
+    for row in characters:
+        ref, trait = 'chara:'+row['id'], row['trait']
+        if ref not in database or trait not in labels:
+            continue
+        service = dict(label=labels[trait], trait=trait)
+        if trait in access:
+            service['access'] = access[trait]
+        database[ref]['service'] = service
 
 
 def add_character_sites(database, zones):

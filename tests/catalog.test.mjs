@@ -4,6 +4,35 @@ import {readFileSync} from 'node:fs';
 import {categories,findEntries} from '../site/database.mjs';
 const d=JSON.parse(readFileSync(new URL('../data/local/ingredients.json',import.meta.url)));
 const db=d.database;
+test('Kettle checks access separately and applies figure and seed exceptions in order',async()=>{
+  const {copyCheck}=await import('../site/mechanics.mjs');
+  assert.equal(typeof copyCheck,'function');
+  const check=(kind,extra={})=>copyCheck({kind,...extra});
+  assert.deepEqual(check('figure',{stolen:true}),{open:false,eligible:true});
+  assert.deepEqual(check('seed',{survival:true,socket:true,noCopy:true}),{open:true,eligible:true});
+  for(const key of ['noSell','stolen','rune','littleOne','attuned']) assert.equal(check('seed',{[key]:true}).eligible,false);
+  assert.equal(check('slice',{crafted:true}).eligible,false);
+  for(const key of ['socket','noCopy']) assert.equal(check('other',{crafted:true,[key]:true}).eligible,false);
+  assert.equal(check('other').eligible,false);
+  assert.deepEqual(check('other',{crafted:true,completed:true}),{open:true,eligible:true});
+});
+
+test('services follow the exact provider trait, not a title or a shared class',()=>{
+  const service=id=>db['chara:'+id].service;
+  assert.equal(service('kettle')?.label,'Item copying');
+  assert.equal(service('priest').label,'Healing');
+  assert.equal(service('healer').label,'Healing');
+  assert.equal(service('trainer').label,'Skill training');
+  assert.match(service('merchant_exotic').access,/rank 4/);
+  assert.equal(service('merchant_mifu').access,undefined);
+  assert.equal(service('merchant_travel').trait,'MerchantTravel2');
+  assert.equal(service('merchant_travel2').trait,'MerchantTravel');
+  assert.equal(service('rodwyn').label,'Bread shop');
+  assert.ok(findEntries(d,'bread shop mysilia').some(e=>e.id==='chara:rodwyn'));
+  assert.equal(service('fiama'),undefined);
+  assert.equal(Object.values(db).filter(e=>e.service).length,36);
+});
+
 test('fixed maps link actual character placements in both directions and support town searches',()=>{
   assert.equal(db['zone:mysilia'].mapCharacters?.['chara:merchant_magic'],1);
   assert.equal(db['zone:mysilia'].mapCharacters['chara:guard'],12);

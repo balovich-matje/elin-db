@@ -1,4 +1,13 @@
 import {hitChance} from './weapons.mjs';
+// TraitKettle.CanCopy tests figures before global exclusions and seeds after them.
+export function copyCheck({kind,completed=false,survival=false,noSell=false,stolen=false,rune=false,
+  littleOne=false,attuned=false,noCopy=false,socket=false,crafted=false}) {
+  const blocked=noSell || stolen || rune || littleOne || attuned;
+  const eligible=kind==='figure' || (!blocked && (kind==='seed' ||
+    (kind==='other' && crafted && !noCopy && !socket)));
+  return {open:completed || survival,eligible};
+}
+
 const t = Math.trunc;
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 function curve(value, start, step, rate = 75) {

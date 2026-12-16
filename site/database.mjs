@@ -14,7 +14,7 @@ export function findEntries(data, query, kind = 'all') {
   return Object.entries(data.database).map(([id, entry]) => ({id, ...entry})).filter(entry => {
     if (kind !== 'all' && entry.kind !== kind) return false;
     const text = [entry.id, entry.name, entry.nameJa, categories[entry.kind], entry.category, entry.family,
-      entry.race, entry.job, entry.locationType, entry.biome, ...entry.aliases].join(' ').toLowerCase();
+      entry.race, entry.job, entry.locationType, entry.biome, entry.service?.label, ...entry.aliases].join(' ').toLowerCase();
     if (terms.every(term => text.includes(term))) return true;
     if (!entry.mapSites || terms.length < 2 || !terms.some(term => text.includes(term))) return false;
     return entry.mapSites.some(ref => {

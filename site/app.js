@@ -13,7 +13,7 @@ import {faithAt, breakpoints, MAX_PREVIEW_PIETY, groupedBonuses, apostleAction, 
 
 import {MAX_INPUT, weaponMode, weaponPreview} from "./weapons.mjs";
 
-import {dualWield, evade, literacy, resources, castingChance, mitigation, recovery, charismaProfile, combatProtection, avoidanceChecks, criticalCheck, servicePrice, investmentPrice, swimming, riding, symbiosis, travelStep, detection, appraisal, spellStock, lockpickCheck, disarmCheck, pickpocketCheck, musicCheck, anatomyCheck, fishingCheck, seedUpgrade, milkTraining, brushingCheck, shieldCheck, strategyDamage, spellSplash, arrowSpell, healingSpell, speedAction, combatCondition, areaDamageAction} from "./mechanics.mjs";
+import {copyCheck, dualWield, evade, literacy, resources, castingChance, mitigation, recovery, charismaProfile, combatProtection, avoidanceChecks, criticalCheck, servicePrice, investmentPrice, swimming, riding, symbiosis, travelStep, detection, appraisal, spellStock, lockpickCheck, disarmCheck, pickpocketCheck, musicCheck, anatomyCheck, fishingCheck, seedUpgrade, milkTraining, brushingCheck, shieldCheck, strategyDamage, spellSplash, arrowSpell, healingSpell, speedAction, combatCondition, areaDamageAction} from "./mechanics.mjs";
 import {hitChance} from "./weapons.mjs";
 import {parseGene, resolveGene, gradeGene, findGenes, normalizeGeneOCR, exportGeneLibrary, importGeneLibrary, geneBackupLimit, recipientLimit} from "./genes.mjs";
 
@@ -1732,6 +1732,25 @@ function renderDatabase(route) {
           return [label,value];
         })),el("p","Source values, not the final stats of a generated character.",{class:"small muted"}));
       }
+      if(entry.service) {
+        const service=entry.service;
+        page.append(el("h2",service.label));
+        if(service.access) page.append(el("p",service.access));
+        if(service.trait==="Kettle") {
+          page.append(link("Loytel · Gold Beneath",databaseLink("chara:loytel","npc")),
+            mechanicsPanel("Copy eligibility","Check the shop unlock and item separately. A valid item still needs an open shop.",{
+              kind:["Item type",[["other","Other item"],["seed","Seed"],["figure","Figure"],["slice","Fish slice"]]],
+              completed:["Gold Beneath complete",false],survival:["Survival mode",false],crafted:["Crafted",false],
+              noSell:["Cannot be sold",false],stolen:["Stolen",false],rune:["Has a rune",false],littleOne:["Little One (1229)",false],
+              attuned:["Attuned",false],noCopy:["Has a no-copy effect",false],socket:["Has a nonzero socket value",false]
+            },values=>{
+              const r=copyCheck(values);
+              return [resultFacts([["Shop",r.open?"Unlocked":"Locked"],["Item",r.eligible?"Eligible":"Ineligible"],
+                ["Can copy",r.open && r.eligible?"Yes":"No"]])];
+            },["Assumes debug is off. Debug bypasses the unlock. Figures pass first; then unsellable, stolen, runed, Little One (1229) or attuned items fail. Seeds then pass immediately, bypassing the later fish-slice, no-copy-effect, socket and crafted checks. For other items, fish slices, no-copy effects and nonzero socket values fail; otherwise the item must be crafted."]));
+        }
+        page.append(el("p",`Stable · Trait${service.trait}. Service type does not guarantee current availability or stock.`,{class:"small muted"}));
+      }
       if(entry.mapSites?.length) {
         const sites=el("div",null,{class:"catalog-links map-sites"});
         for(const ref of entry.mapSites) {
@@ -1916,13 +1935,18 @@ function renderDatabase(route) {
         const people=Object.entries(entry.mapCharacters).map(([ref,count])=>({ref,count,person:getEntry(data,ref)}))
           .sort((a,b)=>a.person.name.localeCompare(b.person.name,"en"));
         const filter=el("input",null,{type:"search",placeholder:"Find a character or role","aria-label":"Filter map characters",id:"map-filter"});
+        const services=el("input",null,{type:"checkbox",id:"map-services"});
+        const toggle=el("label"," Documented services only",{class:"weapon-check"});
+        toggle.prepend(services);
         const list=el("div",null,{class:"map-roster",role:"region","aria-label":"Map characters",tabindex:"0"});
         function showRoster() {
           const q=filter.value.trim().toLowerCase();
           list.replaceChildren();
           for(const {ref,count,person} of people) {
-            if(![person.name,ref,...person.aliases].join(" ").toLowerCase().includes(q)) continue;
+            if(services.checked && !person.service) continue;
+            if(![person.name,ref,person.service?.label,...person.aliases].join(" ").toLowerCase().includes(q)) continue;
             const card=link(person.name+(count>1?` × ${count}`:""),databaseLink(ref,person.kind));
+            if(person.service) card.append(el("span",person.service.label,{class:"small muted"}));
             if(person.icon) card.prepend(el("img",null,{class:"catalog-sprite",src:`icons/${person.icon}.png`,alt:"",loading:"lazy"}));
             list.append(card);
           }
@@ -1930,8 +1954,9 @@ function renderDatabase(route) {
           list.scrollTop=0;
         }
         filter.addEventListener("input",showRoster);
+        services.addEventListener("change",showRoster);
         showRoster();
-        page.append(el("h2",`Characters on the fixed map (${people.length} types)`),filter,list,
+        page.append(el("h2",`Characters on the fixed map (${people.length} types)`),filter,toggle,list,
           el("p",`Counts from ${entry.characterMap.map}. Story progress and changes in your save can affect who is present.`,{class:"small muted"}));
       }
       if (entry.stations?.length) {
