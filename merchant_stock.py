@@ -1,7 +1,24 @@
 """Selected Stable Trait restock additions, not the full random item pool."""
 
 
+def festival_stock(database, ref, pools):
+    from collections import Counter
+    for town, keys in pools.items():
+        for key, weight in Counter(keys.split()).items():
+            item = 'thing:' + key
+            row = dict(item=item, weight=weight, choices=len(keys.split()))
+            if town:
+                row['town'] = 'zone:' + town
+                shops = database[row['town']]['festival']['shops']
+                if ref not in shops:
+                    shops.append(ref)
+            database[ref].setdefault('stock', []).append(row)
+            database[item].setdefault('sellers', []).append(ref)
+
+
 def add_stock(database):
+    for town, month in [('olvina', 3), ('kapul', 6), ('yowyn', 9), ('noyel', 12)]:
+        database['zone:' + town]['festival'] = dict(month=month, level=0, shops=[])
     gamble = ('chest_gamble', '1–20 per stack', 'Three chances per restock. Each has a 1 in 3 chance to add a stack (70.37% for at least one stack).')
     additions = {
         'Innkeeper': [('ration', '2–5', ''), gamble],
@@ -23,12 +40,29 @@ def add_stock(database):
     for ref, entry in sorted(database.items()):
         trait = entry.get('service', {}).get('trait')
         rows = list(additions.get(trait, []))
+        if trait == 'MerchantFestival':
+            rows.append(('1085', '1', 'Added during festivals.'))
+            rows.append(('holyFeather', '1', 'Added during the festival in Noyel.'))
         if ref == 'chara:girl_blue':
             rows.append(('779', '1–3', 'Only Aoi gets this extra fruit.'))
         for key, amount, condition in rows:
             item = 'thing:' + key
             entry.setdefault('stock', []).append(dict(item=item, amount=amount, condition=condition))
             database[item].setdefault('sellers', []).append(ref)
+        if trait == 'MerchantFestival':
+            next(row for row in entry['stock'] if row['item'] == 'thing:holyFeather')['town'] = 'zone:noyel'
+            festival_stock(database, ref, {
+                'olvina': '1125 1126 pillow_truth 1230',
+                'yowyn': 'hat_mushroom hat_witch hat_kumiromi',
+                'noyel': ('1127 1128 xmas_sled xmas_bigbag xmas_bigbox xmas_blackcat xmas_blackcat '
+                          'xmas_jure xmas_crown xmas_ball xmas_ball xmas_ball xmas_string'),
+                None: '1081 1082 1083 1084',
+            })
+        if trait == 'MerchantLamp':
+            festival_stock(database, ref, {
+                'kapul': '999 1000 1001 1002 1003 1004', 'yowyn': '1072 1073',
+                'noyel': '1069', 'olvina': '1070 1071', None: '953 954 955 956',
+            })
         supplies = list(magic.get(trait, []))
         if ref == 'chara:rodwyn':
             supplies.append(('Spellbook', 8790, '1'))

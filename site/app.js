@@ -424,6 +424,19 @@ function renderCrafting() {
   update();
 }
 
+const festivalMonths={3:"March",6:"June",9:"September",12:"December"};
+function festivalLink(ref) {
+  const town=data.database[ref];
+  return link(`${town.name} (${festivalMonths[town.festival.month]})`,databaseLink(ref,"location"));
+}
+
+function stockItemLink(item,group,suffix="") {
+  const {name,kind}=data.database[item];
+  const duplicate=group.some(r=>r.item!==item && data.database[r.item].name===name);
+  const label=duplicate?`${name} (#${item.split(":")[1]})`:name;
+  return link(label+suffix,databaseLink(item,kind));
+}
+
 function stockLinks(entry) {
   const box=el("section",null,{class:"shop-stock"});
   const selling=!!entry.stock;
@@ -431,9 +444,36 @@ function stockLinks(entry) {
   const rows=selling?entry.stock:entry.sellers.map(id=>({
     ...data.database[id].stock.find(row=>row.item===entry.id),seller:id
   }));
-  for(const {item,seller,amount,condition,form} of rows) {
+  const draws=rows.filter(row=>row.weight);
+  if(draws.length && selling) {
+    box.append(el("p","During a festival in a listed town, each random shop pick has a 2 in 3 chance to use that town’s list. These odds apply to one pick, not the whole shop."));
+    if(entry.service?.trait==="MerchantFestival") box.append(el("p","If no town item is picked, the festival merchant has a 1 in 2 chance to use the shared list, even outside festivals."));
+    else if(entry.service?.trait==="MerchantLamp") box.append(el("p","If no town item is picked, the lamp artisan has a 1 in 2 chance to use the shared list, but only during festivals."));
+    for(const town of new Set(draws.map(row=>row.town))) {
+      const heading=el("h3");
+      heading.append(town?festivalLink(town):"Shared choices");
+      const list=el("div",null,{class:"map-roster"});
+      const group=draws.filter(row=>row.town===town);
+      for(const {item,weight,choices} of group) {
+        list.append(stockItemLink(item,group,` · ${weight}/${choices}`));
+      }
+      box.append(heading,list);
+    }
+    box.append(el("p","Fractions show the chance of each item once the game picks that list.",{class:"small muted"}));
+    if(rows.length!==draws.length) box.append(el("h3","Festival extras"));
+  }
+  for(const {item,seller,amount,condition,form,weight,choices,town} of rows) {
+    if(weight && selling) continue;
     const id=seller||item, target=data.database[id];
     const line=el("p");
+    if(weight) {
+      line.append(link(target.name,databaseLink(id,target.kind))," · ");
+      if(town) line.append("During the festival in ",festivalLink(town),". ");
+      else line.append(target.service.trait==="MerchantLamp"?"During festivals. ":"Shared shop list. ");
+      line.append(`${weight} in ${choices} when the shop picks from this list.`);
+      box.append(line);
+      continue;
+    }
     if(form) line.append(el("span",seller?`${form} sold by `:`${form}: `));
     line.append(link(target.name,databaseLink(id,target.kind)),el("span",` × ${amount}`));
     if(seller && target.mapSites?.length) {
@@ -448,7 +488,7 @@ function stockLinks(entry) {
     if(condition) line.append(". "+condition);
     box.append(line);
   }
-  box.append(el("p","These are starting amounts for selected items. Stack sizes and what’s left in the shop can vary.",{class:"small muted"}));
+  if(rows.length!==draws.length) box.append(el("p","These are starting amounts for selected items. Stack sizes and what’s left in the shop can vary.",{class:"small muted"}));
   return box;
 }
 
@@ -2016,6 +2056,25 @@ function renderDatabase(route) {
         page.append(el("p", entry.locationType === "Random Nefia type"
           ? "This type of dungeon can appear in different places. The listed level isn’t a minimum danger level or an entry requirement."
           : "The listed level doesn’t tell you how dangerous each floor is or what level you need to enter."));
+      }
+      if(entry.festival) {
+        const {month,shops}=entry.festival;
+        const section=el("section",null,{class:"festival-calendar"});
+        section.append(el("h2",`${festivalMonths[month]} festival`),
+          el("p","The festival runs all month on the ground level. These shops can sell local festival items if you find them here."));
+        for(const ref of shops) {
+          const shop=data.database[ref];
+          const row=el("p");
+          row.append(link(shop.name,databaseLink(ref,shop.kind))," · ");
+          const local=shop.stock.filter(x=>x.town===entry.id);
+          local.forEach(({item},i)=>{
+            if(i) row.append(", ");
+            const target=data.database[item];
+            row.append(stockItemLink(item,local));
+          });
+          section.append(row);
+        }
+        page.append(section);
       }
       if(entry.mapCharacters) {
         const people=Object.entries(entry.mapCharacters).map(([ref,count])=>({ref,count,person:getEntry(data,ref)}))

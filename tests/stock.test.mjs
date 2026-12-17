@@ -3,6 +3,41 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const db=JSON.parse(readFileSync(new URL('../data/local/ingredients.json',import.meta.url))).database;
 
+test('festival dates link only shops with a local selection, not guaranteed NPCs',()=>{
+  for(const [town,month] of Object.entries({olvina:3,kapul:6,yowyn:9,noyel:12})) {
+    const event=db['zone:'+town].festival;
+    assert.equal(event?.month,month);
+    assert.equal(event.level,0);
+    assert.deepEqual(event.shops,town==='kapul'?['chara:merchant_lamp']:['chara:merchant_festival','chara:merchant_lamp']);
+    for(const id of event.shops) assert.ok(db[id].stock.some(r=>r.town==='zone:'+town));
+  }
+  assert.equal(db['zone:mysilia'].festival,undefined);
+});
+
+test('festival shops separate town draws from fixed extras and shared choices',()=>{
+  const rows=db['chara:merchant_festival'].stock??[];
+  const row=id=>rows.find(x=>x.item==='thing:'+id);
+  assert.equal(rows.length,23);
+  assert.equal(new Set(rows.map(x=>x.item)).size,23);
+  assert.equal(row('holyFeather').town,'zone:noyel');
+  assert.equal(row('1085').amount,'1');
+  assert.equal(row('1081').town,undefined);
+  assert.equal(row('1125').town,'zone:olvina');
+  assert.equal(row('hat_witch').town,'zone:yowyn');
+  assert.equal(row('xmas_blackcat').weight,2);
+  assert.equal(row('xmas_ball').weight,3);
+  assert.equal(rows.filter(x=>x.town==='zone:noyel' && x.weight).reduce((n,x)=>n+x.weight,0),13);
+  assert.deepEqual(db['thing:xmas_ball'].sellers,['chara:merchant_festival']);
+});
+
+test('festival lamps keep same-name lanterns separate from shared lamps',()=>{
+  const rows=db['chara:merchant_lamp'].stock??[];
+  assert.equal(rows.length,15);
+  assert.deepEqual(rows.filter(x=>x.town==='zone:olvina').map(x=>x.item),['thing:1070','thing:1071']);
+  assert.equal(rows.filter(x=>x.town==='zone:kapul').length,6);
+  assert.equal(rows.filter(x=>!x.town).length,4);
+});
+
 test('magic stock shows the item form, not just the matching effect',()=>{
   const magic=id=>(db['chara:'+id].stock??[]).filter(x=>x.form).map(x=>[x.form,Number(db[x.item].evidence.key),x.amount]);
   for(const id of ['healer','priest']) assert.deepEqual(magic(id),[
