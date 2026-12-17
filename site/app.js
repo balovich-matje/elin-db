@@ -431,9 +431,10 @@ function stockLinks(entry) {
   const rows=selling?entry.stock:entry.sellers.map(id=>({
     ...data.database[id].stock.find(row=>row.item===entry.id),seller:id
   }));
-  for(const {item,seller,amount,condition} of rows) {
+  for(const {item,seller,amount,condition,form} of rows) {
     const id=seller||item, target=data.database[id];
     const line=el("p");
+    if(form) line.append(el("span",seller?`${form} sold by `:`${form}: `));
     line.append(link(target.name,databaseLink(id,target.kind)),el("span",` × ${amount}`));
     if(seller && target.mapSites?.length) {
       const towns=el("span",null,{class:"small"});
