@@ -391,6 +391,7 @@ def build(snapshot_dir=None):
     add_references(database, tables, evidence)
     add_character_sites(database, tables['zones.csv'])
     add_services(database, tables['charas.csv'])
+    add_lessons(database, tables['elements.csv'])
     from stone_routes import add_stone_routes
     add_stone_routes(farm, database)
     stations = {}
@@ -995,6 +996,27 @@ def build_cooking_atlas(things, categories, records, pizza_slots):
                              "extraSeasoning": [ref for ref in extra if ref]+["manual"] if extra else [],
                              "noFail": "no_fail" in row["tag"].split(","), "bonusNutrition": 6 if key=="zassouni" else 0}
     return atlas, calculators
+
+
+def add_lessons(database, elements):
+    groups = {}
+    for row in elements:
+        tags = set(row['tag'].split(','))
+        if 'unused' in tags or row['category'] != 'skill':
+            continue
+        group = row['categorySub']
+        if 'guild' in tags:
+            guilds = tags.intersection({'fighter', 'mage', 'merchant', 'thief'})
+            if len(guilds) != 1:
+                raise ValueError(f"Invalid guild tags for skill alias {row['alias']}: {sorted(guilds)}")
+            guild = next(iter(guilds))
+            group = 'guild:' + guild
+        ref = 'skill:' + row['alias']
+        database[ref]['teacher'] = group
+        groups.setdefault(group, []).append(ref)
+    for refs in groups.values():
+        refs.sort(key=lambda ref: database[ref]['name'].casefold())
+    database['chara:trainer']['lessons'] = groups
 
 
 def add_services(database, characters):

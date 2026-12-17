@@ -13,7 +13,7 @@ import {faithAt, breakpoints, MAX_PREVIEW_PIETY, groupedBonuses, apostleAction, 
 
 import {MAX_INPUT, weaponMode, weaponPreview} from "./weapons.mjs";
 
-import {providerPrice, copyCheck, dualWield, evade, literacy, resources, castingChance, mitigation, recovery, charismaProfile, combatProtection, avoidanceChecks, criticalCheck, servicePrice, investmentPrice, swimming, riding, symbiosis, travelStep, detection, appraisal, spellStock, lockpickCheck, disarmCheck, pickpocketCheck, musicCheck, anatomyCheck, fishingCheck, seedUpgrade, milkTraining, brushingCheck, shieldCheck, strategyDamage, spellSplash, arrowSpell, healingSpell, speedAction, combatCondition, areaDamageAction} from "./mechanics.mjs";
+import {lessonFees, providerPrice, copyCheck, dualWield, evade, literacy, resources, castingChance, mitigation, recovery, charismaProfile, combatProtection, avoidanceChecks, criticalCheck, servicePrice, investmentPrice, swimming, riding, symbiosis, travelStep, detection, appraisal, spellStock, lockpickCheck, disarmCheck, pickpocketCheck, musicCheck, anatomyCheck, fishingCheck, seedUpgrade, milkTraining, brushingCheck, shieldCheck, strategyDamage, spellSplash, arrowSpell, healingSpell, speedAction, combatCondition, areaDamageAction} from "./mechanics.mjs";
 import {hitChance} from "./weapons.mjs";
 import {parseGene, resolveGene, gradeGene, findGenes, normalizeGeneOCR, exportGeneLibrary, importGeneLibrary, geneBackupLimit, recipientLimit} from "./genes.mjs";
 
@@ -1629,6 +1629,39 @@ function advancedMechanics(entry, branch) {
     [...keys.map(k=>resourceOutputs[k][2]),"Stable source: Chara.MaxHP / WeightLimit / MaxSummon / CalculateMaxStamina; StatsMana.max; StatsStamina.max."]);
 }
 
+const teachers={combat:"Combat",weapon:"Weapons",general:"General",craft:"Crafting",labor:"Labor",mind:"Mind",stealth:"Stealth",
+  "guild:fighter":"Fighter Guild","guild:mage":"Mage Guild","guild:thief":"Thief Guild","guild:merchant":"Merchant Guild"};
+
+function lessonList(groups) {
+  const box=el("section",null,{class:"weapon-preview"});
+  const select=el("select",null,{id:"trainer-specialty"});
+  for(const [key,label] of Object.entries(teachers)) select.append(el("option",label,{value:key}));
+  const list=el("div",null,{class:"map-roster","aria-live":"polite"});
+  function update() {
+    list.replaceChildren(...groups[select.value].map(id=>link(data.database[id].name,databaseLink(id,"skill"))));
+  }
+  select.addEventListener("change",update);
+  box.append(el("h2","Skills you can learn"),el("p","A town can have trainers with different specialties. Inside a guild, trainers teach only that guild’s skills."),
+    el("label","Specialty or guild",{for:select.id}),select,list);
+  update();
+  return box;
+}
+
+function trainingPanel(entry) {
+  const guild=entry.teacher.startsWith("guild:");
+  const teacher=teachers[entry.teacher];
+  const fields={level:["Skill level before bonuses",10],potential:["Temporary potential (not total)",0,0,1000],
+    ...(guild?{rank:["Guild rank",0]}:{}),fast:["Fast Learner",false]};
+  const panel=mechanicsPanel("Trainer fees",guild?`Join the ${teacher} and talk to a trainer there. Lessons cost twice as much below rank 2.`:
+    `Look for a trainer who teaches ${teacher} skills outside the guilds.`,fields,values=>{
+      const fees=lessonFees({...values,guild});
+      return [resultFacts([["Learn the skill",`${fees.learn} platinum`],["Raise potential",fees.train===null?"Already at the limit":`${fees.train} platinum`]])];
+    },["Learning costs 5 platinum before discounts. For training, divide your base skill level (including innate levels) by 10 and round down. Add 5, multiply by 100 plus temporary potential, then divide by 500 and round down. You can’t train at 1,000 temporary potential.",
+      "Fast Learner reduces the cost by 20%. Round down to a minimum of 1 platinum before applying any guild surcharge."]);
+  panel.append(link("Find a trainer",databaseLink("chara:trainer","character")));
+  return panel;
+}
+
 function renderDatabase(route) {
   const page = el("section", null, {class: "crafting database"});
   const category = Object.hasOwn(databaseCategories, route.get("category")) ? route.get("category") : "all";
@@ -1736,6 +1769,7 @@ function renderDatabase(route) {
         const service=entry.service;
         page.append(el("h2",service.label));
         if(service.access) page.append(el("p",service.access));
+        if(entry.lessons) page.append(lessonList(entry.lessons));
         const {trait}=service;
         const meal=["Party meal","70"];
         const fee={Chef:meal,Innkeeper:meal,Healer:["Party healing","100"],Appraiser:["Identification per item","50 regular or 750 superior"],
@@ -1848,6 +1882,7 @@ function renderDatabase(route) {
         if (calculator && !practice && !["skill:regeneration","skill:meditation","skill:manaCapacity","skill:travel","skill:stealth","skill:appraising","skill:memorization","skill:lockpicking","skill:disarmTrap"].includes(entry.id)) {
           page.append(el("p", "The calculator covers the effect; this page does not yet document its training conditions.", {class:"small"}));
         }
+        if (entry.teacher) page.append(trainingPanel(entry));
         if (entry.milestones.length && entry.id !== "skill:twowield") {
           const list = el("ul");
           for (const milestone of entry.milestones) list.append(el("li", `Level ${milestone.level} — ${milestone.label}`));

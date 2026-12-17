@@ -98,6 +98,12 @@ export function criticalCheck({perception=20,mindsEye=0,flat=0}) {
   return {perception:a,mindsEye:b,chance:a+(1-a)*b};
 }
 
+export function lessonFees({level,potential,guild=false,rank=0,fast=false}) {
+  const price=base=>Math.max(1,Math.floor(base*(fast?80:100)/100))*(guild && rank<2?2:1);
+  const base=Math.floor((Math.floor(level/10)+5)*(100+potential)/500);
+  return {learn:price(5),train:potential>=1000?null:price(base)};
+}
+
 export function providerPrice({trait,level=1,superior=false,member=false,rank=0,charisma,skill}) {
   let base;
   switch(trait) {

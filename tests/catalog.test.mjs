@@ -3,6 +3,36 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {categories,findEntries} from '../site/database.mjs';
 const d=JSON.parse(readFileSync(new URL('../data/local/ingredients.json',import.meta.url)));
+
+test('trainer lists separate guild skills from normal specialties',()=>{
+  const db=d.database, groups=db['chara:trainer'].lessons;
+  assert.equal(Object.keys(groups).length,11);
+  const skills=Object.values(groups).flat();
+  assert.equal(new Set(skills).size,62);
+  assert.equal(skills.length,62);
+  for(const [key,ids] of Object.entries(groups)) for(const id of ids) assert.equal(db[id].teacher,key);
+  assert.ok(groups.labor.includes('skill:farming'));
+  assert.ok(groups['guild:fighter'].includes('skill:twowield'));
+  assert.ok(groups['guild:thief'].includes('skill:weaponGun'));
+  assert.equal(groups['guild:mage'].length,3);
+  assert.deepEqual([...groups['guild:merchant']].sort(),['skill:negotiation','skill:travel']);
+  for(const k of ['building','climbing','milking']) assert.equal(db['skill:'+k].teacher,undefined);
+});
+test('platinum prices use temporary potential and discount before doubling',async()=>{
+  const {lessonFees}=await import('../site/mechanics.mjs');
+  assert.deepEqual(lessonFees({level:9,potential:0}),{learn:5,train:1});
+  assert.deepEqual(lessonFees({level:10,potential:150,guild:true,rank:1,fast:true}),{learn:8,train:4});
+  assert.deepEqual(lessonFees({level:10,potential:150,guild:true,rank:2}),{learn:5,train:3});
+  assert.deepEqual(lessonFees({level:0,potential:0,fast:true}),{learn:4,train:1});
+  assert.deepEqual(lessonFees({level:0,potential:399,fast:true}),{learn:4,train:3});
+  assert.deepEqual(lessonFees({level:0,potential:400,fast:true}),{learn:4,train:4});
+  assert.deepEqual(lessonFees({level:0,potential:399,guild:true,rank:1,fast:true}),{learn:8,train:6});
+  assert.deepEqual(lessonFees({level:0,potential:400,guild:true,rank:1,fast:true}),{learn:8,train:8});
+  assert.deepEqual(lessonFees({level:0,potential:399,guild:true,rank:2,fast:true}),{learn:4,train:3});
+  assert.deepEqual(lessonFees({level:0,potential:400,guild:true,rank:2,fast:true}),{learn:4,train:4});
+  assert.equal(lessonFees({level:20,potential:999}).train,15);
+  assert.equal(lessonFees({level:20,potential:1000}).train,null);
+});
 const db=d.database;
 test('provider prices apply Fighter discount before Negotiation, except revival',async()=>{
   const {providerPrice}=await import('../site/mechanics.mjs');
