@@ -3,6 +3,19 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const db=JSON.parse(readFileSync(new URL('../data/local/ingredients.json',import.meta.url))).database;
 
+test('Loytel Mart upgrade picks preserve roll order and supported +2 forms',()=>{
+  const rows=db['thing:loytel_mart'].stock.filter(r=>r.upgrade);
+  assert.deepEqual(rows.filter(r=>r.upgrade===1).map(r=>[r.item,r.oneIn]),[
+    ['thing:monsterball',10],['thing:rp_random',30],['thing:map_treasure',100],['thing:water',40],['thing:1165',1000]]);
+  const magic=rows.filter(r=>r.upgrade===2);
+  assert.equal(magic.length,7);
+  assert.equal(magic.find(r=>r.item==='spell:SpSummonMonster').form,'Spellbook or scroll');
+  assert.equal(magic.find(r=>r.item==='spell:SpSummonFish').form,'Spellbook');
+  for(const id of ['SpSummonDragon','SpSummonImotoroid','SpSummonPutty','SpRebirth'])
+    assert.ok(!magic.some(r=>r.item==='spell:'+id));
+  assert.ok(db['thing:1165'].sellers.includes('chara:merchant_eco'));
+});
+
 test('Loytel sells boards, while his vending machine and junk shops roll locked chests',()=>{
   const mart=db['thing:loytel_mart'],loytel=db['chara:loytel'];
   assert.deepEqual(db['thing:board_build'].sellers,['chara:loytel']);

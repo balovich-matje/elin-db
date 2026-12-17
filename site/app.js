@@ -437,6 +437,40 @@ function stockItemLink(item,group,suffix="") {
   return link(label+suffix,databaseLink(item,kind));
 }
 
+function martUpgrades(picks) {
+  const section=el("section",null,{class:"mart-upgrades"});
+  const level=el("select",null,{id:"mart-level"});
+  for(const label of ["Unupgraded","+1","+2"]) level.append(el("option",label));
+  level.selectedIndex=2;
+  const results=el("div",null,{"aria-live":"polite"});
+  function refresh() {
+    results.replaceChildren();
+    if(!level.selectedIndex) {
+      results.append(el("p","The machine can sell tickets and locked chests without upgrades. Its random picks come from the junk shop list."));
+      return;
+    }
+    results.append(el("p","For each random pick, the machine checks these items in order and stops at the first success. Each chance applies only if it gets that far."));
+    const list=el("ol");
+    for(const {item,oneIn} of picks.filter(x=>x.upgrade===1)) {
+      const line=el("li");
+      line.append(stockItemLink(item,picks),` · 1 in ${oneIn}`);
+      list.append(line);
+    }
+    results.append(list);
+    if(level.selectedIndex===2) {
+      results.append(el("p","If all five checks fail, there’s a 1 in 10 chance to try a magic item. Some spells are more likely than others. These are the known forms at +2."));
+      const magic=el("div",null,{class:"map-roster"});
+      for(const {item,form} of picks.filter(x=>x.upgrade===2)) magic.append(stockItemLink(item,picks,` · ${form}`));
+      results.append(magic);
+    }
+    results.append(el("p","Otherwise, the machine draws from the junk shop list. A pick can still fail the shop’s sale requirements.",{class:"small muted"}));
+  }
+  level.addEventListener("change",refresh);
+  section.append(el("h3","Random stock"),el("label","Loytel Mart upgrade",{for:"mart-level"}),level,results);
+  refresh();
+  return section;
+}
+
 function stockLinks(entry) {
   const box=el("section",null,{class:"shop-stock"});
   const selling=!!entry.stock;
@@ -464,10 +498,19 @@ function stockLinks(entry) {
     box.append(el("p","Fractions show the chance of each item once the game picks that list.",{class:"small muted"}));
     if(rows.length!==draws.length) box.append(el("h3","Festival extras"));
   }
-  for(const {item,seller,amount,condition,form,weight,choices,town} of rows) {
+  const upgrades=rows.filter(row=>row.upgrade);
+  for(const {item,seller,amount,condition,form,weight,choices,town,upgrade,oneIn} of rows) {
+    if(upgrade && selling) continue;
     if(weight && selling) continue;
     const id=seller||item, target=data.database[id];
     const line=el("p");
+    if(upgrade) {
+      line.append(link(target.name,databaseLink(id,target.kind)),` +${upgrade} · `,
+        oneIn?`1 in ${oneIn} if the machine reaches this check.`:`${form}. One possible magic pick.`,
+        " "+target.stockAccess);
+      box.append(line);
+      continue;
+    }
     if(weight) {
       line.append(link(target.name,databaseLink(id,target.kind))," · ");
       if(town) line.append("During the festival in ",festivalLink(town),". ");
@@ -491,7 +534,8 @@ function stockLinks(entry) {
     if(condition) line.append((seller && target.stockAccess?" ":". ")+condition);
     box.append(line);
   }
-  if(rows.length!==draws.length) box.append(el("p","These are starting amounts for selected items. Stack sizes and what’s left in the shop can vary.",{class:"small muted"}));
+  if(selling && upgrades.length) box.append(martUpgrades(upgrades));
+  if(rows.some(row=>row.amount)) box.append(el("p","These are starting amounts for selected items. Stack sizes and what’s left in the shop can vary.",{class:"small muted"}));
   return box;
 }
 

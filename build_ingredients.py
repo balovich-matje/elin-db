@@ -393,7 +393,7 @@ def build(snapshot_dir=None):
     add_services(database, tables['charas.csv'])
     add_lessons(database, tables['elements.csv'])
     from merchant_stock import add_stock
-    add_stock(database)
+    add_stock(database, tables['elements.csv'])
     from stone_routes import add_stone_routes
     add_stone_routes(farm, database)
     stations = {}

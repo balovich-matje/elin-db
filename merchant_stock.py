@@ -16,7 +16,20 @@ def festival_stock(database, ref, pools):
             database[item].setdefault('sellers', []).append(ref)
 
 
-def add_stock(database):
+def mart_picks(elements, effects):
+    for key, odds in [('monsterball', 10), ('rp_random', 30), ('map_treasure', 100), ('water', 40), ('1165', 1000)]:
+        yield dict(item='thing:' + key, upgrade=1, oneIn=odds)
+    # At +2 ShopLv is 30, and the weighted draw allows levels up to ShopLv + 10.
+    for row in elements:
+        if 'loytelMart' not in row['tag'].split(',') or int(row['LV']) > 40:
+            continue
+        forms = row['thing'].replace(' ', '')
+        if forms:
+            label = {'B': 'Spellbook', 'BS': 'Spellbook or scroll'}[forms]
+            yield dict(item=effects[int(row['id'])], upgrade=2, form=label)
+
+
+def add_stock(database, elements):
     for town, month in [('olvina', 3), ('kapul', 6), ('yowyn', 9), ('noyel', 12)]:
         database['zone:' + town]['festival'] = dict(month=month, level=0, shops=[])
     gamble = ('chest_gamble', '1–20 per stack', 'Three chances per restock. Each has a 1 in 3 chance to add a stack (70.37% for at least one stack).')
@@ -75,6 +88,10 @@ def add_stock(database):
                 'kapul': '999 1000 1001 1002 1003 1004', 'yowyn': '1072 1073',
                 'noyel': '1069', 'olvina': '1070 1071', None: '953 954 955 956',
             })
+        if ref == 'thing:loytel_mart':
+            for pick in mart_picks(elements, effects):
+                entry['stock'].append(pick)
+                database[pick['item']].setdefault('sellers', []).append(ref)
         supplies = list(magic.get(trait, []))
         if ref == 'chara:rodwyn':
             supplies.append(('Spellbook', 8790, '1'))
