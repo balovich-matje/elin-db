@@ -3,6 +3,18 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const db=JSON.parse(readFileSync(new URL('../data/local/ingredients.json',import.meta.url))).database;
 
+test('Fiama and Nino have different starter shops; Farris adds a tax chest in Survival',()=>{
+  const rows=id=>db['chara:'+id].stock??[];
+  assert.deepEqual(db['thing:board_home'].sellers,['chara:fiama','chara:nino']);
+  assert.deepEqual(db['thing:machine_gene2'].sellers,['chara:nino']);
+  assert.equal(rows('fiama').find(x=>x.item==='thing:rp_food').condition.includes('Level 5'),true);
+  assert.match(rows('nino').find(x=>x.item==='thing:rp_food').condition,/Level 10/);
+  assert.equal(rows('nino').find(x=>x.item==='thing:beehive').form,'Recipe');
+  assert.equal(rows('fiama').find(x=>x.item==='element:2119').form,'Plan');
+  assert.match(rows('farris').find(x=>x.item==='thing:chest_tax').condition,/Survival/);
+  assert.deepEqual(rows('farris').filter(x=>x.form==='Scroll').map(x=>x.item).sort(),['spell:SpEvac','spell:SpReturn']);
+});
+
 test('Loytel Mart upgrade picks preserve roll order and supported +2 forms',()=>{
   const rows=db['thing:loytel_mart'].stock.filter(r=>r.upgrade);
   assert.deepEqual(rows.filter(r=>r.upgrade===1).map(r=>[r.item,r.oneIn]),[

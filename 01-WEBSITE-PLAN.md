@@ -122,6 +122,8 @@ Counts are matched by source ID and do not measure verified gameplay mechanics. 
 
 **Player review — catalog pass:** Keep Creatures separate from Character records. Added 65 derived seed pages (not extra source rows), two-way plant links and random seed eligibility. 93 race and 19 class galleries reverse the existing character links. Local base stats link to attributes with icons. 106 feat pages gain effect information locally, 19 have original summaries available publicly. Same-name stations show IDs; retain unconfirmed records without guessing artwork. 28 catalog/database tests, coverage and public staging tests passed; checked Demon, Thief, Arcane Core, apple/cabbage seeds, oven and second cauldron at 390 and 1200 px. Remaining: rank-dependent text, exact station origins, seed acquisition routes.
 
+**Starter shops:** Fiama, Nino and Farris bring the total to 143 shop links. Recipe and plan forms, limited batches and Survival-only tax chest are labeled. Fixed long Farris reference wrapping. Verified 36 affected pages at both widths, 136 Node + 13 Python tests and sanitized build. Next: check the barter dialogue gates and currency, separately from stock.
+
 **Loytel Mart upgrades:** Compare base, +1 and +2 stock; 105 total shop links. Verified 0/5/12 upgrade choices and reverse spell links at 390/1200px, 135 Node + 13 Python tests and public build. Next: verify starter merchant goods and access.
 
 **Loytel and junk shops:** 93 shop links. Separate Loytel’s boards from his vending machine, installation requirements and hard-locked chests. Verified seller and reverse links at 390/1200px, 134 Node + 13 Python and sanitized build. Next: examine Loytel Mart upgrades and conditional picks.

@@ -499,6 +499,10 @@ function stockLinks(entry) {
     if(rows.length!==draws.length) box.append(el("h3","Festival extras"));
   }
   const upgrades=rows.filter(row=>row.upgrade);
+  const goods=rows.filter(row=>row.amount).length>10?el("div",null,{
+    class:"shop-goods",role:"region",tabindex:"0","aria-label":"Shop items"
+  }):box;
+  if(goods!==box) box.append(goods);
   for(const {item,seller,amount,condition,form,weight,choices,town,upgrade,oneIn} of rows) {
     if(upgrade && selling) continue;
     if(weight && selling) continue;
@@ -532,7 +536,7 @@ function stockLinks(entry) {
       line.append(towns);
     }
     if(condition) line.append((seller && target.stockAccess?" ":". ")+condition);
-    box.append(line);
+    goods.append(line);
   }
   if(selling && upgrades.length) box.append(martUpgrades(upgrades));
   if(rows.some(row=>row.amount)) box.append(el("p","These are starting amounts for selected items. Stack sizes and what’s left in the shop can vary.",{class:"small muted"}));

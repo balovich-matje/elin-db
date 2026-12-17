@@ -29,6 +29,23 @@ def mart_picks(elements, effects):
             yield dict(item=effects[int(row['id'])], upgrade=2, form=label)
 
 
+def starter_goods(ref):
+    for key in ('board_home', 'board_resident', '1', '2'):
+        yield dict(item='thing:' + key, amount='1')
+    extended = ref == 'chara:nino'
+    yield dict(item='thing:rp_food', amount='5',
+               condition=f'Level {10 if extended else 5}. This batch doesn’t restock.')
+    if not extended:
+        yield dict(item='element:2119', form='Plan', amount='1')
+        return
+    for key in ('board_expedition', 'mailpost', 'record', 'tent2', 'tent1', 'wagon1', 'wagon_big',
+                'wagon_big2', 'wagon_big3', 'wagon_big4', 'wagon_big5', 'teleporter', 'teleporter2',
+                'recharger', 'machine_gene2'):
+        yield dict(item='thing:' + key, amount='1')
+    for key in ('torch_wall', 'factory_sign', 'beehive'):
+        yield dict(item='thing:' + key, form='Recipe', amount='1', condition='Doesn’t restock.')
+
+
 def add_stock(database, elements):
     for town, month in [('olvina', 3), ('kapul', 6), ('yowyn', 9), ('noyel', 12)]:
         database['zone:' + town]['festival'] = dict(month=month, level=0, shops=[])
@@ -53,6 +70,15 @@ def add_stock(database, elements):
     for ref, entry in sorted(database.items()):
         trait = entry.get('service', {}).get('trait')
         rows = list(additions.get(trait, []))
+        if ref in ('chara:fiama', 'chara:nino'):
+            for good in starter_goods(ref):
+                entry.setdefault('stock', []).append(good)
+                database[good['item']].setdefault('sellers', []).append(ref)
+        if ref == 'chara:farris':
+            rows.extend((key, amount, '') for key, amount in (
+                ('drawing_paper', '10'), ('drawing_paper2', '10'), ('stethoscope', '1'),
+                ('whip_love', '1'), ('whip_interest', '1'), ('syringe_blood', '20')))
+            rows.append(('chest_tax', '1', 'Survival mode only.'))
         if ref == 'chara:loytel':
             rows.extend((key, '1', '') for key in (
                 'board_map', 'board_build', 'book_resident', 'board_party', 'board_party2',
@@ -93,6 +119,8 @@ def add_stock(database, elements):
                 entry['stock'].append(pick)
                 database[pick['item']].setdefault('sellers', []).append(ref)
         supplies = list(magic.get(trait, []))
+        if ref == 'chara:farris':
+            supplies.extend([('Scroll', 8220, '4–9'), ('Scroll', 8221, '4–9')])
         if ref == 'chara:rodwyn':
             supplies.append(('Spellbook', 8790, '1'))
             supplies.extend(('Potion', key, '3–5') for key in (8791, 8792, 8794))
