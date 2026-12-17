@@ -444,6 +444,8 @@ function stockLinks(entry) {
   const rows=selling?entry.stock:entry.sellers.map(id=>({
     ...data.database[id].stock.find(row=>row.item===entry.id),seller:id
   }));
+  if(entry.stockAccess) box.append(el("p",entry.stockAccess));
+  if(entry.chestRolls) box.append(el("p",entry.chestRolls));
   const draws=rows.filter(row=>row.weight);
   if(draws.length && selling) {
     box.append(el("p","During a festival in a listed town, each random shop pick has a 2 in 3 chance to use that town’s list. These odds apply to one pick, not the whole shop."));
@@ -475,7 +477,8 @@ function stockLinks(entry) {
       continue;
     }
     if(form) line.append(el("span",seller?`${form} sold by `:`${form}: `));
-    line.append(link(target.name,databaseLink(id,target.kind)),el("span",` × ${amount}`));
+    line.append(selling?stockItemLink(item,rows):link(target.name,databaseLink(id,target.kind)),el("span",` × ${amount}`));
+    if(seller && target.stockAccess) line.append(". "+target.stockAccess);
     if(seller && target.mapSites?.length) {
       const towns=el("span",null,{class:"small"});
       towns.append(" · ");
@@ -485,7 +488,7 @@ function stockLinks(entry) {
       });
       line.append(towns);
     }
-    if(condition) line.append(". "+condition);
+    if(condition) line.append((seller && target.stockAccess?" ":". ")+condition);
     box.append(line);
   }
   if(rows.length!==draws.length) box.append(el("p","These are starting amounts for selected items. Stack sizes and what’s left in the shop can vary.",{class:"small muted"}));

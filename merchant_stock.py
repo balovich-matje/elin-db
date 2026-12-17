@@ -40,6 +40,18 @@ def add_stock(database):
     for ref, entry in sorted(database.items()):
         trait = entry.get('service', {}).get('trait')
         rows = list(additions.get(trait, []))
+        if ref == 'chara:loytel':
+            rows.extend((key, '1', '') for key in (
+                'board_map', 'board_build', 'book_resident', 'board_party', 'board_party2',
+                'book_roster', '3', '4', '5'))
+            rows.append(('rp_block', '10', 'Level 1. This batch doesn’t restock.'))
+        if ref == 'thing:loytel_mart':
+            entry['stockAccess'] = 'Loytel Mart must be installed in a zone your faction owns.'
+            rows.extend((key, '1', '') for key in ('ticket_massage', 'ticket_armpillow', 'ticket_champagne'))
+        if trait == 'MerchantJunk' or ref == 'thing:loytel_mart':
+            entry['chestRolls'] = 'Each restock gives you three chances at a chest. Each has a 20% chance to add one, so there’s a 48.8% chance of at least one chest. All have hard locks.'
+            for key, odds in [('chest3', '16.2%'), ('chest_boss', '2%'), ('chest_treasure', '1.8%')]:
+                rows.append((key, '1', f'Hard lock. {odds} chance per roll, three rolls per restock.'))
         if trait == 'MerchantFestival':
             rows.append(('1085', '1', 'Added during festivals.'))
             rows.append(('holyFeather', '1', 'Added during the festival in Noyel.'))

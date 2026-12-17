@@ -3,6 +3,19 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const db=JSON.parse(readFileSync(new URL('../data/local/ingredients.json',import.meta.url))).database;
 
+test('Loytel sells boards, while his vending machine and junk shops roll locked chests',()=>{
+  const mart=db['thing:loytel_mart'],loytel=db['chara:loytel'];
+  assert.deepEqual(db['thing:board_build'].sellers,['chara:loytel']);
+  assert.match(loytel.stock.find(x=>x.item==='thing:rp_block').condition,/restock/);
+  assert.deepEqual(db['thing:ticket_massage'].sellers,['thing:loytel_mart']);
+  assert.match(mart.stockAccess,/installed.*faction/i);
+  for(const [id,chance] of [['chest3','16.2%'],['chest_boss','2%'],['chest_treasure','1.8%']]) {
+    const key='thing:'+id;
+    assert.deepEqual(db[key].sellers,['chara:merchant_junk','thing:loytel_mart']);
+    for(const seller of db[key].sellers) assert.ok(db[seller].stock.find(x=>x.item===key).condition.includes(chance));
+  }
+});
+
 test('festival dates link only shops with a local selection, not guaranteed NPCs',()=>{
   for(const [town,month] of Object.entries({olvina:3,kapul:6,yowyn:9,noyel:12})) {
     const event=db['zone:'+town].festival;
