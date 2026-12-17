@@ -424,6 +424,33 @@ function renderCrafting() {
   update();
 }
 
+function stockLinks(entry) {
+  const box=el("section",null,{class:"shop-stock"});
+  const selling=!!entry.stock;
+  box.append(el("h2",selling?"What this shop can sell":"Where to buy"));
+  const rows=selling?entry.stock:entry.sellers.map(id=>({
+    ...data.database[id].stock.find(row=>row.item===entry.id),seller:id
+  }));
+  for(const {item,seller,amount,condition} of rows) {
+    const id=seller||item, target=data.database[id];
+    const line=el("p");
+    line.append(link(target.name,databaseLink(id,target.kind)),el("span",` × ${amount}`));
+    if(seller && target.mapSites?.length) {
+      const towns=el("span",null,{class:"small"});
+      towns.append(" · ");
+      target.mapSites.forEach((ref,i)=>{
+        if(i) towns.append(", ");
+        towns.append(link(data.database[ref].name,databaseLink(ref,"location")));
+      });
+      line.append(towns);
+    }
+    if(condition) line.append(". "+condition);
+    box.append(line);
+  }
+  box.append(el("p","These are starting amounts for selected items. Stack sizes and what’s left in the shop can vary.",{class:"small muted"}));
+  return box;
+}
+
 function farmDetail(target) {
   const box = el("article", null, { class: "craft-entry" });
   box.append(el("h2", target.name, { tabindex: "-1" }));
@@ -435,7 +462,9 @@ function farmDetail(target) {
     box.append(el("span", " · "), link("Open database entry", databaseLink(target.id)));
   }
   const methods = visibleMethods(data, target.id, farmState);
-  if (!methods.length) box.append(el("p", target.veinGroup ? "No specific location verified." : "No verified acquisition method."));
+  const item=getEntry(data,target.id);
+  if(item?.sellers) box.append(stockLinks(item));
+  if (!methods.length && !item?.sellers) box.append(el("p", target.veinGroup ? "No specific location verified." : "No verified acquisition method."));
   if (target.veinGroup) box.append(mechanicsPanel("Generic vein material roll",
     `When the game picks a material for a ${target.veinGroup === "ore" ? "metal ore" : "gem"} vein, how often does it pick this one? This won’t tell you how often you’ll find the vein or whether you can mine it.`,
     {danger:["Floor danger level",6]}, ({danger})=>{
@@ -1803,8 +1832,9 @@ function renderDatabase(route) {
                 ["Can copy",r.open && r.eligible?"Yes":"No"]])];
             },["Kettle can copy any figure, even a stolen one. For everything else, Kettle won’t take stolen or unsellable items, attuned items, or anything with a rune or Little One (1229). Seeds have no other restrictions. Other items must be crafted and can’t have a no-copy effect or a socket with a nonzero value. Fish slices never qualify. Debug mode unlocks the shop without the quest."]));
         }
-        if(trait.startsWith("Merchant")) page.append(el("p","The shop may be closed or out of stock when you visit.",{class:"small muted"}));
+        if(!entry.stock && trait.startsWith("Merchant")) page.append(el("p","The shop may be closed or out of stock when you visit.",{class:"small muted"}));
       }
+      if(entry.stock || entry.sellers) page.append(stockLinks(entry));
       if(entry.mapSites?.length) {
         const sites=el("div",null,{class:"catalog-links map-sites"});
         for(const ref of entry.mapSites) {
@@ -2083,7 +2113,7 @@ function renderDatabase(route) {
         }
         const label = {gear:"How to obtain it", creature:"Where to look for it", location:"Obsidian source notes", material:"Check acquisition notes"}[entry.kind];
         page.append(link(label??"Acquisition notes", `#${new URLSearchParams({view:"farm", q:entry.farmTarget})}`), el("span", " · "));
-      } else if (entry.kind === "gear" || entry.kind === "creature") page.append(el("p", "We haven’t confirmed where to find this yet.", {class:"small"}));
+      } else if (!entry.sellers && (entry.kind === "gear" || entry.kind === "creature")) page.append(el("p", "We haven’t confirmed where to find this yet.", {class:"small"}));
       page.append(evidence(entry.evidence, "Pinned Stable row"));
       if (entry.categoryEvidence) page.append(el("span", " · "), evidence(entry.categoryEvidence, "Category and slot source"));
     }

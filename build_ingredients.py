@@ -392,6 +392,8 @@ def build(snapshot_dir=None):
     add_character_sites(database, tables['zones.csv'])
     add_services(database, tables['charas.csv'])
     add_lessons(database, tables['elements.csv'])
+    from merchant_stock import add_stock
+    add_stock(database)
     from stone_routes import add_stone_routes
     add_stone_routes(farm, database)
     stations = {}
