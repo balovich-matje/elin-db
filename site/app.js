@@ -471,6 +471,27 @@ function martUpgrades(picks) {
   return section;
 }
 
+function tradeLinks(entry) {
+  const box=el("section",null,{class:"shop-trade"});
+  if(entry.shops) {
+    box.append(el("h2","Shops that accept this currency"));
+    const list=el("div",null,{class:"map-roster"});
+    for(const id of entry.shops) {
+      const shop=data.database[id];
+      list.append(link(shop.name,databaseLink(id,shop.kind)));
+    }
+    box.append(list);
+    return box;
+  }
+  const {currency,buysItems,allowsCriminal}=entry.trade;
+  const payment=el("p","Pay with ");
+  payment.append(link(currency==="thing:money2"?"gold bars":"orens",databaseLink(currency,data.database[currency].kind)),
+    buysItems?". You can also sell items here.":". This shop won’t buy your items.");
+  box.append(el("h2","Trading"),payment,el("p",allowsCriminal?"Being a criminal doesn’t stop you from trading here. The shop’s other requirements still apply.":
+    "If you’re a criminal, you can only trade here in your own territory or in areas that allow criminals."));
+  return box;
+}
+
 function stockLinks(entry) {
   const box=el("section",null,{class:"shop-stock"});
   const selling=!!entry.stock;
@@ -1926,6 +1947,7 @@ function renderDatabase(route) {
         }
         if(!entry.stock && trait.startsWith("Merchant")) page.append(el("p","The shop may be closed or out of stock when you visit.",{class:"small muted"}));
       }
+      if(entry.trade || entry.shops) page.append(tradeLinks(entry));
       if(entry.stock || entry.sellers) page.append(stockLinks(entry));
       if(entry.mapSites?.length) {
         const sites=el("div",null,{class:"catalog-links map-sites"});

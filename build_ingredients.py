@@ -1042,6 +1042,7 @@ def add_services(database, characters):
     travel = 'Trade outside your territory and tents. The merchant won’t trade if they belong to your faction or are your minion. You can’t invest in this shop.'
     access = {
         'MerchantTravel': travel, 'MerchantTravel2': travel,
+        'MerchantBlack': 'You need Thieves’ Guild rank 4 to trade inside the guild. Outside the guild, you can trade at any rank in Derphy, Port Kapul or your faction’s territory. Everywhere else you need rank 4.',
         'MerchantExotic': 'Join the Merchant Guild and reach rank 4 to shop here.',
         'MerchantPlat': 'Pay with platinum. If the merchant joins your faction, the shop closes unless you’re playing Survival.',
         'Kettle': 'Finish Gold Beneath to copy items or invest in Kettle’s shop. In Survival, you can do both right away.',
@@ -1055,6 +1056,13 @@ def add_services(database, characters):
     }
     for row in characters:
         ref, trait = 'chara:'+row['id'], row['trait']
+        if ref in database and trait in ('Fiama', 'Nino', 'Loytel', 'Farris', 'MerchantPlan',
+                                        'MerchantBlack', 'MerchantTravel', 'MerchantTravel2'):
+            bars = trait in ('Fiama', 'Nino', 'Loytel', 'MerchantPlan', 'MerchantTravel2')
+            currency = 'thing:money2' if bars else 'thing:money'
+            database[ref]['trade'] = dict(currency=currency, buysItems=not bars,
+                                          allowsCriminal=trait in ('MerchantBlack', 'MerchantTravel', 'MerchantTravel2'))
+            database[currency].setdefault('shops', []).append(ref)
         if ref not in database or trait not in labels:
             continue
         service = dict(label=labels[trait], trait=trait)

@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const db=JSON.parse(readFileSync(new URL('../data/local/ingredients.json',import.meta.url))).database;
 
+test('shops distinguish gold bars, orens and criminal access even for similar merchants',()=>{
+  const trade=id=>db['chara:'+id].trade;
+  for(const id of ['loytel','fiama','nino','scholar','merchant_travel']) {
+    assert.equal(trade(id)?.currency,'thing:money2');
+    assert.equal(trade(id).buysItems,false);
+    assert.ok(db['thing:money2'].shops.includes('chara:'+id));
+  }
+  for(const id of ['farris','merchant_travel2','merchant_black']) {
+    assert.equal(trade(id).currency,'thing:money');
+    assert.equal(trade(id).buysItems,true);
+  }
+  for(const id of ['merchant_travel','merchant_travel2','merchant_black']) assert.equal(trade(id).allowsCriminal,true);
+  assert.equal(trade('fiama').allowsCriminal,false);
+  assert.match(db['chara:merchant_black'].service.access,/rank 4.*Derphy.*Port Kapul/);
+  assert.equal(trade('merchant_plat'),undefined);
+});
+
 test('Fiama and Nino have different starter shops; Farris adds a tax chest in Survival',()=>{
   const rows=id=>db['chara:'+id].stock??[];
   assert.deepEqual(db['thing:board_home'].sellers,['chara:fiama','chara:nino']);
